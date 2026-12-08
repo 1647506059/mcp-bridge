@@ -40,6 +40,7 @@ function setup(env = {}, toolResult, preset, bundledProject = false) {
     define: { __MCP_BRIDGE_BUILD__: JSON.stringify({ version: '1.3.4', buildId: 'a'.repeat(64), builtAt: '2026-10-16T00:00:00.000Z' }) } }).outputFiles[0].text;
   const pendingWrites = new Map();
   const fakeFs = {
+    realpathSync: p => p,
     existsSync: p => p === path.join(rootA, 'settings/mcp-bridge.json') ? bundledProject : !String(p).endsWith('mcp-tool-presets.json') || !!preset, statSync: () => ({ size: 128 }),
     readFileSync: p => String(p).endsWith('mcp-tool-presets.json') ? JSON.stringify(preset) : String(p).endsWith('mcp-bridge.json') ? '{"last-port":3456}' : '[{"__type__":"cc.Prefab","data":{"__id__":1}},{"__type__":"cc.Node","_name":"Root","_children":[],"_components":[]}]',
     copyFileSync() {}, unlinkSync() {}, mkdirSync() {}, appendFileSync() {},

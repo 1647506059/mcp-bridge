@@ -22,7 +22,7 @@ var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__ge
 ));
 
 // <define:__MCP_BRIDGE_BUILD__>
-var define_MCP_BRIDGE_BUILD_default = { version: "1.7.1", buildId: "a34a1770f25e86a1b9cbba33dec170cdf6fc4c49a24feb9fc751a8bf6aae0681", builtAt: "2026-12-08T02:48:57.248Z" };
+var define_MCP_BRIDGE_BUILD_default = { version: "1.7.4", buildId: "3c4ebc1a47b068a8276eb7bd8d7ad019a4c47963d60527302ba6e9296f22c02c", builtAt: "2026-12-08T03:12:51.562Z" };
 
 // src/tools/SceneQuery.ts
 var import_crypto = require("crypto");
@@ -1953,7 +1953,7 @@ var sceneTools = {
       const method = Object.prototype.hasOwnProperty.call(SCENE_BATCH_METHODS, tool) && SCENE_BATCH_METHODS[tool];
       if (!method) return done("\u8BE5\u5DE5\u5177\u4E0D\u652F\u6301\u573A\u666F\u6279\u5904\u7406");
       if (args.expected_scene_context !== void 0) params = { ...params, expected_scene_context: args.expected_scene_context };
-      if (tool === "create_node") params = { ...params, defaultSpriteUuid: args.defaultSpriteUuid };
+      if (tool === "create_node") params = { ...params, defaultSpriteUuid: params.spriteFrameUuid || args.defaultSpriteUuid };
       const pending = sceneTools[method]({ reply: done, mcpBatchNotifications: notifications }, params);
       if (pending == null ? void 0 : pending.catch) pending.catch(done);
     }, finish, { deadlineAt });
@@ -1995,9 +1995,21 @@ var sceneTools = {
     if (!node) return event.reply(new Error(`\u627E\u4E0D\u5230\u8282\u70B9: ${args.id}`));
     event.reply(null, { uuid: node.uuid, name: node.name });
   },
+  "prepare-prefab-open": function(event, args) {
+    try {
+      cc.assetManager.loadAny(args.uuid, (err, asset) => {
+        if (err) return event.reply(new Error(`\u9884\u5236\u4F53\u52A0\u8F7D\u5931\u8D25 (${args.uuid}): ${err.message || err}`));
+        if (!(asset instanceof cc.Prefab)) return event.reply(new Error(`\u8D44\u6E90\u4E0D\u662F\u9884\u5236\u4F53: ${args.uuid}`));
+        event.reply(null, { uuid: args.uuid });
+      });
+    } catch (err) {
+      event.reply(new Error(err.message || err));
+    }
+  },
   "get-edit-state": function(event) {
     try {
-      event.reply(null, sceneContext.read(cc, Editor));
+      const state = sceneContext.read(cc, Editor);
+      event.reply(null, { ...state, sceneInstanceId: state.sceneContext });
     } catch (e) {
       event.reply(new Error("\u8BFB\u53D6\u7F16\u8F91\u6A21\u5F0F\u5931\u8D25: " + e.message));
     }
@@ -2716,42 +2728,43 @@ var sceneTools = {
     }
     return properties;
   },
-  "instantiate-prefab": function(event, args) {
+  "instantiate-prefab": async function(event, args) {
     const { prefabUuid, parentId } = args;
     const scene = cc.director.getScene();
-    if (!scene) {
-      if (event.reply) event.reply(new Error("\u573A\u666F\u5C1A\u672A\u51C6\u5907\u597D\u6216\u6B63\u5728\u52A0\u8F7D\u3002"));
+    let instance = null;
+    try {
+      if (!scene) throw new Error("\u573A\u666F\u5C1A\u672A\u51C6\u5907\u597D\u6216\u6B63\u5728\u52A0\u8F7D");
+      if (!prefabUuid) throw new Error("\u5FC5\u987B\u63D0\u4F9B\u9884\u5236\u4F53 UUID");
+      const parent = parentId ? findNode(parentId) : scene;
+      const validParent = () => {
+        if (!parent || !cc.isValid(parent)) return false;
+        let root = parent;
+        while (root.parent) root = root.parent;
+        return root === scene;
+      };
+      if (!validParent()) throw new Error("\u7236\u8282\u70B9\u4E0D\u5B58\u5728\u6216\u4E0D\u5C5E\u4E8E\u5F53\u524D\u573A\u666F");
+      const prefab = await loadSceneAsset(prefabUuid);
+      if (!(prefab instanceof cc.Prefab)) throw new Error("\u8D44\u6E90\u4E0D\u662F\u9884\u5236\u4F53");
+      if (cc.director.getScene() !== scene || !validParent()) throw new Error("\u8D44\u6E90\u52A0\u8F7D\u671F\u95F4\u573A\u666F\u6216\u7236\u8282\u70B9\u5DF2\u53D8\u5316\uFF0C\u672A\u521B\u5EFA\u5B9E\u4F8B");
+      instance = cc.instantiate(prefab);
+      if (!(instance instanceof cc.Node)) throw new Error("\u5B9E\u4F8B\u5316\u9884\u5236\u4F53\u672A\u8FD4\u56DE\u8282\u70B9");
+      instance.parent = parent;
+      notifySceneChanged(event);
+      const created = instance;
+      setTimeout(() => Editor.Ipc.sendToAll("scene:node-created", { uuid: created.uuid, parentUuid: parent.uuid }), 10);
+    } catch (err) {
+      try {
+        if (instance instanceof cc.Node) {
+          instance.removeFromParent(false);
+          instance.destroy();
+        }
+      } catch (cleanupError) {
+        Editor.error("\u5B9E\u4F8B\u5316\u5931\u8D25\u540E\u7684\u8282\u70B9\u6E05\u7406\u5931\u8D25: " + cleanupError);
+      }
+      if (event.reply) event.reply(new Error("\u5B9E\u4F8B\u5316\u9884\u5236\u4F53\u5931\u8D25: " + (err.message || err)));
       return;
     }
-    if (!prefabUuid) {
-      if (event.reply) event.reply(new Error("\u5FC5\u987B\u63D0\u4F9B\u9884\u5236\u4F53 UUID\u3002"));
-      return;
-    }
-    cc.assetManager.loadAny(prefabUuid, (err, prefab) => {
-      if (err) {
-        if (event.reply) event.reply(new Error(`\u52A0\u8F7D\u9884\u5236\u4F53\u5931\u8D25: ${err.message}`));
-        return;
-      }
-      const instance = cc.instantiate(prefab);
-      if (!instance) {
-        if (event.reply) event.reply(new Error("\u5B9E\u4F8B\u5316\u9884\u5236\u4F53\u5931\u8D25"));
-        return;
-      }
-      let parent = parentId ? findNode(parentId) : scene;
-      if (parent) {
-        instance.parent = parent;
-        Editor.Ipc.sendToMain("scene:dirty");
-        setTimeout(() => {
-          Editor.Ipc.sendToAll("scene:node-created", {
-            uuid: instance.uuid,
-            parentUuid: parent.uuid
-          });
-        }, 10);
-        if (event.reply) event.reply(null, `\u9884\u5236\u4F53\u5B9E\u4F8B\u5316\u6210\u529F\uFF0CUUID: ${instance.uuid}`);
-      } else {
-        if (event.reply) event.reply(new Error("\u627E\u4E0D\u5230\u7236\u8282\u70B9"));
-      }
-    });
+    if (event.reply) event.reply(null, `\u9884\u5236\u4F53\u5B9E\u4F8B\u5316\u6210\u529F\uFF0CUUID: ${instance.uuid}`);
   },
   /**
    * 根据特定条件在场景中搜索节点

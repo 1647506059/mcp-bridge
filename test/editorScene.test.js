@@ -6,7 +6,7 @@ function setup() {
   const clock = fakeClock(); const requests = []; const sent = []; let blocked = '', pending = 0;
   const Editor = { assetdb: { urlToUuid: () => 'target' }, Ipc: { sendToMain(...args) { sent.push(args); }, sendToAll(...args) { sent.push(args); } },
     Scene: { callSceneScript(pkg, method, args, callback) { requests.push(callback); } } };
-  const Q = { trackEditorOperation() { pending++; let done = false; return () => { if (!done) pending--; done = true; }; }, blockPending(reason) { blocked = reason; } };
+  const Q = { callSceneScriptWithTimeout(pkg, method, args, cb) { cb(null, method === 'get-edit-state' ? { sceneInstanceId: 'before' } : { uuid: args.uuid }); }, trackEditorOperation() { pending++; let done = false; return () => { if (!done) pending--; done = true; }; }, blockPending(reason) { blocked = reason; } };
   const { EditorSceneTools } = loadSource('tools/EditorSceneTools.ts', { ...clock, Editor }, { '../core/CommandQueue': { CommandQueue: Q } });
   return { clock, requests, sent, Editor, open: EditorSceneTools.open,
     observe(state, delay = 200) { requests.at(-1)(null, state); clock.tick(delay); requests.at(-1)(null, state); },
@@ -25,6 +25,51 @@ test('打开超过两秒仍等待目标资源身份，匹配后才完成', () =>
     assert.equal(replies.length, 1); assert.equal(replies[0][0], null); assert.equal(replies[0][1].ready, true);
     assert.equal(settled, true); assert.equal(s.pending, 0);
   }
+});
+
+test('预制体加载失败不发送切换消息、不锁队列，下一次打开仍可成功', async () => {
+  const clock = fakeClock(); const sent = []; let fail = true;
+  const Editor = { assetdb: { urlToUuid: () => 'target' }, Ipc: { sendToAll: (...args) => sent.push(args) },
+    Scene: { callSceneScript(pkg, method, args, cb) {
+      if (method === 'prepare-prefab-open') cb(fail ? new Error('download failed') : null, { uuid: 'target' });
+      else cb(null, sent.length ? { mode: 'prefab', prefabUuid: 'target', rootNodeId: 'root', sceneContext: 'after' } : { mode: 'scene', sceneUuid: 'old', sceneContext: 'before' });
+    } } };
+  const { CommandQueue: Q } = loadSource('core/CommandQueue.ts', { ...clock, Editor }, { './Logger': { Logger: { warn() {}, error() {} } } });
+  const { EditorSceneTools } = loadSource('tools/EditorSceneTools.ts', { ...clock, Editor }, { '../core/CommandQueue': { CommandQueue: Q } });
+  const replies = [];
+  await Q.enqueue(done => EditorSceneTools.open('db://assets/test.prefab', true, (...args) => { replies.push(args); done(); }, () => {}));
+  assert.match(String(replies[0][0]), /download failed/);
+  assert.equal(sent.length, 0); assert.equal(Q.snapshot().pending, 0); assert.equal(Q.snapshot().processing, false);
+  assert.equal(Q.getBlockedReason(), '');
+  fail = false;
+  const next = Q.enqueue(done => EditorSceneTools.open('db://assets/test.prefab', true, (...args) => { replies.push(args); done(); }, () => {}));
+  clock.tick(400); await next;
+  assert.equal(sent.length, 1); assert.equal(replies[1][1].ready, true);
+  clock.tick(60000); assert.equal(Q.getBlockedReason(), '');
+});
+
+test('场景预检返回真实加载错误，拒绝非预制体资源', () => {
+  let load; class Prefab {}
+  const { ['prepare-prefab-open']: prepare } = loadSource('scene-script.ts', { cc: { Prefab, assetManager: { loadAny(uuid, cb) { load = cb; } } } });
+  const replies = []; const event = { reply: (...args) => replies.push(args) };
+  prepare(event, { uuid: 'target' }); assert.equal(replies.length, 0);
+  load(new Error('download failed')); assert.match(String(replies[0][0]), /download failed/);
+  prepare(event, { uuid: 'target' }); load(null, {}); assert.match(String(replies[1][0]), /预制体/);
+  prepare(event, { uuid: 'target' }); load(null, new Prefab()); assert.equal(replies[2][0], null);
+});
+
+test('预加载未回执时保留保护，超时后的迟到成功不再切换编辑模式', async () => {
+  const clock = fakeClock(); const sent = []; let reply;
+  const Editor = { assetdb: { urlToUuid: () => 'target' }, Ipc: { sendToAll: (...args) => sent.push(args) },
+    Scene: { callSceneScript(pkg, method, args, cb) { reply = cb; } } };
+  const { CommandQueue: Q } = loadSource('core/CommandQueue.ts', { ...clock, Editor }, { './Logger': { Logger: { warn() {}, error() {} } } });
+  const { EditorSceneTools } = loadSource('tools/EditorSceneTools.ts', { ...clock, Editor }, { '../core/CommandQueue': { CommandQueue: Q } });
+  const replies = [];
+  const active = Q.enqueue(done => EditorSceneTools.open('db://assets/test.prefab', true, err => { replies.push(err); done(); }, () => {}));
+  assert.equal(sent.length, 0); clock.tick(15000); await active;
+  assert.match(String(replies[0]), /超时/); await assert.rejects(Q.enqueue(done => done()), /超时/);
+  reply(null, { uuid: 'target' }); assert.equal(sent.length, 0); assert.equal(replies.length, 1);
+  await Q.enqueue(done => done()); assert.equal(Q.snapshot().pending, 0);
 });
 
 test('打开超时不报成功、不放行写入，迟到完成后释放等待', () => {

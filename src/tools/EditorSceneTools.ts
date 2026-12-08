@@ -9,6 +9,18 @@ export class EditorSceneTools {
 		try { uuid = Editor.assetdb.urlToUuid(url); }
 		catch (err) { onSettled(); callback(err); return; }
 		if (!uuid) { onSettled(); callback(`找不到路径为 ${url} 的资源`); return; }
+		if (prefab) {
+			// Creator 无法结束预制体加载失败后的原生打开队列，先确认资源可加载。
+			CommandQueue.callSceneScriptWithTimeout("mcp-bridge", "prepare-prefab-open", { uuid }, err => {
+				if (err) { onSettled(); callback(err); return; }
+				EditorSceneTools.openResolved(url, uuid, prefab, callback, onSettled);
+			});
+			return;
+		}
+		EditorSceneTools.openResolved(url, uuid, prefab, callback, onSettled);
+	}
+
+	private static openResolved(url: string, uuid: string, prefab: boolean, callback: Function, onSettled: () => void) {
 		const complete = CommandQueue.trackEditorOperation();
 		let previousContext: string;
 		let observedContext: string;

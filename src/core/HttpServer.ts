@@ -98,7 +98,25 @@ export class HttpServer {
 	 */
 	private static handleRawRequest(req: http.IncomingMessage, res: http.ServerResponse, handler: Function) {
 		res.setHeader("Content-Type", "application/json; charset=utf-8");
-		res.setHeader("Access-Control-Allow-Origin", "*");
+        const authority = host => (host.includes(":") ? "[" + host + "]" : host).toLowerCase() + ":" + HttpServer.config.port;
+        const local = req.socket?.localAddress?.replace(/^::ffff:/, "");
+        const hosts = new Set([HttpServer.config.host, local].filter(Boolean).map(authority));
+        if ([HttpServer.config.host, local].some(host => ["127.0.0.1", "::1", "localhost"].includes(host))) {
+            for (const host of ["127.0.0.1", "::1", "localhost"]) hosts.add(authority(host));
+        }
+        const host = req.headers?.host, origin = req.headers?.origin;
+        if (host && !hosts.has(host.toLowerCase()) || origin !== undefined &&
+            (typeof origin !== "string" || ![...hosts].some(host => origin === "http://" + host))) {
+            res.writeHead(403); res.end(JSON.stringify({ error: "HTTP_SOURCE_REJECTED：请求 Host 或 Origin 不受信任" }));
+            req.resume();
+            return;
+        }
+        if (origin) { res.setHeader("Access-Control-Allow-Origin", origin); res.setHeader("Vary", "Origin"); }
+        if (req.method === "OPTIONS") {
+            res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+            res.setHeader("Access-Control-Allow-Headers", "Content-Type, MCP-Protocol-Version");
+            res.writeHead(204); res.end(); return;
+        }
 
         readUtf8Body(req, MAX_REQUEST_BYTES, (err: any, body) => {
             if (err) {

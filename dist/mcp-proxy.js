@@ -22,7 +22,7 @@ var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__ge
 ));
 
 // <define:__MCP_BRIDGE_BUILD__>
-var define_MCP_BRIDGE_BUILD_default = { version: "1.7.1", buildId: "a34a1770f25e86a1b9cbba33dec170cdf6fc4c49a24feb9fc751a8bf6aae0681", builtAt: "2026-12-08T02:48:57.248Z" };
+var define_MCP_BRIDGE_BUILD_default = { version: "1.7.4", buildId: "3c4ebc1a47b068a8276eb7bd8d7ad019a4c47963d60527302ba6e9296f22c02c", builtAt: "2026-12-08T03:12:51.562Z" };
 
 // src/utils/AssetUrl.ts
 function isAssetRoot(url) {
@@ -479,7 +479,7 @@ function mutatesProject(name, args = {}) {
 
 // src/mcp-proxy.ts
 var pathModule3 = __toESM(require("path"));
-var fs6 = __toESM(require("fs"));
+var fs7 = __toESM(require("fs"));
 var readline = __toESM(require("readline"));
 
 // src/utils/OfflinePrefabEditor.ts
@@ -768,15 +768,15 @@ var _CommandQueue = class _CommandQueue {
       Logger.warn(`[CommandQueue] \u6307\u4EE4\u961F\u5217\u5DF2\u6EE1\uFF08${_CommandQueue.MAX_QUEUE_LENGTH}\uFF09\uFF0C\u62D2\u7EDD\u65B0\u8BF7\u6C42`);
       return Promise.reject("\u961F\u5217\u5DF2\u6EE1\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5");
     }
-    return new Promise((resolve4, reject) => {
-      _CommandQueue.commandQueue.push({ fn, resolve: resolve4, reject, onTimeout, tool, queuedAt: Date.now() });
+    return new Promise((resolve5, reject) => {
+      _CommandQueue.commandQueue.push({ fn, resolve: resolve5, reject, onTimeout, tool, queuedAt: Date.now() });
       _CommandQueue.processNext();
     });
   }
   static processNext() {
     if (_CommandQueue.isProcessingCommand || _CommandQueue.commandQueue.length === 0) return;
     _CommandQueue.isProcessingCommand = true;
-    const { fn, resolve: resolve4, onTimeout, tool, queuedAt } = _CommandQueue.commandQueue.shift();
+    const { fn, resolve: resolve5, onTimeout, tool, queuedAt } = _CommandQueue.commandQueue.shift();
     _CommandQueue.current = { tool, queuedAt, startedAt: Date.now(), queueWaitMs: Date.now() - queuedAt };
     let completed = false;
     const timeoutId = setTimeout(() => {
@@ -785,14 +785,15 @@ var _CommandQueue = class _CommandQueue {
       try {
         if (onTimeout) onTimeout();
       } finally {
-        resolve4();
+        resolve5();
       }
     }, 6e4);
     const done = () => {
       if (completed) return;
       if (_CommandQueue.pendingSceneCalls > 0) {
+        clearTimeout(timeoutId);
         _CommandQueue.deferredDone = done;
-        resolve4();
+        resolve5();
         return;
       }
       completed = true;
@@ -802,7 +803,7 @@ var _CommandQueue = class _CommandQueue {
       _CommandQueue.deferredDone = null;
       _CommandQueue.blockedReason = "";
       _CommandQueue.isProcessingCommand = false;
-      resolve4();
+      resolve5();
       _CommandQueue.processNext();
     };
     try {
@@ -950,18 +951,18 @@ var AssetPatcher = class _AssetPatcher {
   /**
    * 安全创建资源 (V8 完美原子级联方案)
    */
-  static safeCreateDirectory(path4, callback) {
-    _AssetPatcher.safeCreateAsset(path4, null, callback);
+  static safeCreateDirectory(path5, callback) {
+    _AssetPatcher.safeCreateAsset(path5, null, callback);
   }
-  static safeCreateAsset(path4, content, originalCallback, postCreateModifier = null) {
+  static safeCreateAsset(path5, content, originalCallback, postCreateModifier = null) {
     try {
-      validateAssetUrl(path4);
+      validateAssetUrl(path5);
     } catch (err) {
       originalCallback(err);
       return;
     }
-    const fileName = path4.substring(path4.lastIndexOf("/") + 1);
-    let currentUrl = path4.substring(0, path4.lastIndexOf("/"));
+    const fileName = path5.substring(path5.lastIndexOf("/") + 1);
+    let currentUrl = path5.substring(0, path5.lastIndexOf("/"));
     let missingDirs = [];
     while (currentUrl !== "db://assets" && currentUrl !== "db://internal" && currentUrl !== "db://") {
       if (Editor.assetdb.exists(currentUrl)) {
@@ -996,8 +997,8 @@ var AssetPatcher = class _AssetPatcher {
     const deadline = setTimeout(() => {
       if (finished) return;
       reported = true;
-      CommandQueue.blockPending(`\u8D44\u6E90\u5BFC\u5165\u5C1A\u672A\u786E\u8BA4: ${path4}\uFF0C\u7981\u6B62\u76F4\u63A5\u91CD\u8BD5`);
-      originalCallback(`\u8D44\u6E90\u5BFC\u5165\u8D85\u65F6\uFF0C\u7ED3\u679C\u672A\u77E5\uFF0C\u540E\u7EED\u64CD\u4F5C\u5DF2\u6682\u505C: ${path4}`);
+      CommandQueue.blockPending(`\u8D44\u6E90\u5BFC\u5165\u5C1A\u672A\u786E\u8BA4: ${path5}\uFF0C\u7981\u6B62\u76F4\u63A5\u91CD\u8BD5`);
+      originalCallback(`\u8D44\u6E90\u5BFC\u5165\u8D85\u65F6\uFF0C\u7ED3\u679C\u672A\u77E5\uFF0C\u540E\u7EED\u64CD\u4F5C\u5DF2\u6682\u505C: ${path5}`);
     }, 3e4);
     const doneCreate = (err, msg) => {
       if (finished) return;
@@ -1025,7 +1026,7 @@ var AssetPatcher = class _AssetPatcher {
             doneCreate(err);
           }
         } else {
-          doneCreate(null, `\u8D44\u6E90\u5DF2\u5B89\u5168\u539F\u751F\u5BFC\u5165: ${path4}`);
+          doneCreate(null, `\u8D44\u6E90\u5DF2\u5B89\u5168\u539F\u751F\u5BFC\u5165: ${path5}`);
         }
       });
     } catch (err) {
@@ -1287,7 +1288,7 @@ var OfflinePrefabEditor = class {
    * @param path 相对根节点的检索路径，如 "RootNode/Body/Label"
    * @returns 目标节点在 data 数组中的索引值
    */
-  static findNodeByPath(data, path4) {
+  static findNodeByPath(data, path5) {
     const rootEntry = data[0];
     if (!rootEntry) {
       throw new Error("\u683C\u5F0F\u9519\u8BEF\uFF1A\u6570\u7EC4\u9996\u4F4D\u672A\u627E\u5230\u6709\u6548\u58F0\u660E\u5165\u53E3");
@@ -1301,10 +1302,10 @@ var OfflinePrefabEditor = class {
     } else {
       throw new Error(`\u4E0D\u652F\u6301\u7684\u79BB\u7EBF\u7F16\u8F91\u8D44\u6E90\u7C7B\u578B: ${rootEntry.__type__}`);
     }
-    if (!path4 || path4 === "" || path4 === "/") {
+    if (!path5 || path5 === "" || path5 === "/") {
       return currentNodeIdx;
     }
-    let segments = path4.split("/").filter((s) => s !== "");
+    let segments = path5.split("/").filter((s) => s !== "");
     const rootNode = data[currentNodeIdx];
     if (!isScene && rootNode && segments[0] === rootNode._name) {
       let hasSameNameChild = false;
@@ -1350,6 +1351,7 @@ var OfflinePrefabEditor = class {
    * @param op 声明式操作项
    */
   static applyOperation(data, op) {
+    var _a, _b;
     const nodeIdx = this.findNodeByPath(data, op.targetPath || "");
     const node = data[nodeIdx];
     if (!node) {
@@ -1532,68 +1534,64 @@ var OfflinePrefabEditor = class {
         throw new Error("\u514B\u9686\u5931\u8D25\uFF1A\u76EE\u6807\u6302\u8F7D\u7236\u8282\u70B9\u4E0D\u5B58\u5728");
       }
       const sourceSubtreeIndices = [];
+      const collected = /* @__PURE__ */ new Set();
+      const collect = (idx) => {
+        if (collected.has(idx)) return;
+        collected.add(idx);
+        sourceSubtreeIndices.push(idx);
+      };
       const collectSubtree = (idx) => {
         const n = data[idx];
-        if (!n) return;
-        sourceSubtreeIndices.push(idx);
+        if (!n || collected.has(idx)) return;
+        collect(idx);
         for (const compRef of n._components || []) {
-          sourceSubtreeIndices.push(compRef.__id__);
+          collect(compRef.__id__);
         }
         if (n._prefab) {
-          sourceSubtreeIndices.push(n._prefab.__id__);
+          collect(n._prefab.__id__);
         }
         for (const childRef of n._children || []) {
           collectSubtree(childRef.__id__);
         }
       };
       collectSubtree(nodeIdx);
+      const collectAuxiliary = (value) => {
+        var _a2;
+        if (!value || typeof value !== "object") return;
+        if (Number.isInteger(value.__id__)) {
+          const idx = value.__id__, item = data[idx];
+          if (!item || collected.has(idx) || ["cc.Node", "cc.Scene", "cc.Prefab", "cc.SceneAsset", "cc.PrefabInfo"].includes(item.__type__) || ((_a2 = item.node) == null ? void 0 : _a2.__id__) !== void 0) return;
+          collect(idx);
+          return;
+        }
+        for (const valueAtKey of Object.values(value)) collectAuxiliary(valueAtKey);
+      };
+      for (let i = 0; i < sourceSubtreeIndices.length; i++) collectAuxiliary(data[sourceSubtreeIndices[i]]);
       const indexMap = /* @__PURE__ */ new Map();
       const cloneStartOffset = data.length;
       sourceSubtreeIndices.forEach((oldIdx, i) => {
         indexMap.set(oldIdx, cloneStartOffset + i);
         data.push(JSON.parse(JSON.stringify(data[oldIdx])));
       });
+      const remap = (value) => {
+        if (!value || typeof value !== "object") return;
+        if (Number.isInteger(value.__id__) && indexMap.has(value.__id__)) value.__id__ = indexMap.get(value.__id__);
+        else for (const nested of Object.values(value)) remap(nested);
+      };
       for (let i = cloneStartOffset; i < data.length; i++) {
         const obj = data[i];
         if (!obj) continue;
+        remap(obj);
         if (obj.__type__ === "cc.Node") {
           obj._name = i === cloneStartOffset && op.nodeName ? op.nodeName : obj._name;
           if (i === cloneStartOffset) {
             obj._parent = { __id__: destParentIdx };
-          } else if (obj._parent && indexMap.has(obj._parent.__id__)) {
-            obj._parent = { __id__: indexMap.get(obj._parent.__id__) };
           }
-          if (obj._prefab && indexMap.has(obj._prefab.__id__)) {
-            obj._prefab = { __id__: indexMap.get(obj._prefab.__id__) };
-          }
-          if (obj._children) {
-            obj._children = obj._children.map(
-              (ref) => indexMap.has(ref.__id__) ? { __id__: indexMap.get(ref.__id__) } : ref
-            );
-          }
-          if (obj._components) {
-            obj._components = obj._components.map(
-              (ref) => indexMap.has(ref.__id__) ? { __id__: indexMap.get(ref.__id__) } : ref
-            );
-          }
+          obj._id = "";
         } else if (obj.__type__ === "cc.PrefabInfo") {
-          if (obj.root && indexMap.has(obj.root.__id__)) {
-            obj.root = { __id__: indexMap.get(obj.root.__id__) };
-          }
+          if (((_a = obj.asset) == null ? void 0 : _a.__id__) === 0 && data[0].__type__ === "cc.Prefab") obj.root = { __id__: data[0].data.__id__ };
           obj.fileId = this.generateFileId();
-        } else {
-          if (obj.node && indexMap.has(obj.node.__id__)) {
-            obj.node = { __id__: indexMap.get(obj.node.__id__) };
-          }
-          for (const [key, val] of Object.entries(obj)) {
-            if (val && typeof val === "object" && val.__id__ !== void 0) {
-              const oldTarget = val.__id__;
-              if (indexMap.has(oldTarget)) {
-                obj[key] = { __id__: indexMap.get(oldTarget) };
-              }
-            }
-          }
-        }
+        } else if (((_b = obj.node) == null ? void 0 : _b.__id__) !== void 0) obj._id = "";
       }
       if (!destParentNode._children) {
         destParentNode._children = [];
@@ -1649,12 +1647,12 @@ var OfflinePrefabEditor = class {
         op.elementType
       );
       const ref = op.referenceValue;
+      const finalKey = resolvedProp === "spriteFrame" && propTarget.__type__ === "cc.Sprite" ? "_spriteFrame" : resolvedProp;
+      if (["__proto__", "prototype", "constructor"].includes(finalKey)) throw new Error("\u5F15\u7528\u5C5E\u6027\u540D\u79F0\u65E0\u6548");
+      let reference;
       if (ref.uuid) {
-        propTarget[resolvedProp] = { __uuid__: ref.uuid };
-        if (!resolvedProp.startsWith("_N$") && !resolvedProp.startsWith("_")) {
-          propTarget["_N$" + resolvedProp] = { __uuid__: ref.uuid };
-        }
-      } else if (ref.path) {
+        reference = { __uuid__: ref.uuid };
+      } else if (typeof ref.path === "string") {
         const refNodeIdx = this.findNodeByPath(data, ref.path);
         if (ref.componentType) {
           const refCompTypeToFind = this.isUuid(ref.componentType) ? this.compressUuid(ref.componentType) : ref.componentType;
@@ -1670,11 +1668,14 @@ var OfflinePrefabEditor = class {
           if (refCompIdx === -1) {
             throw new Error(`\u8FDE\u7EBF\u5931\u8D25\uFF1A\u5F15\u7528\u7684\u76EE\u6807\u8282\u70B9\u4E0B\u672A\u5305\u542B\u7EC4\u4EF6 "${ref.componentType}"`);
           }
-          propTarget[resolvedProp] = { __id__: refCompIdx };
+          reference = { __id__: refCompIdx };
         } else {
-          propTarget[resolvedProp] = { __id__: refNodeIdx };
+          reference = { __id__: refNodeIdx };
         }
-      }
+      } else throw new Error("\u5F15\u7528\u76EE\u6807\u9700\u8981 uuid \u6216\u5185\u90E8\u8282\u70B9 path");
+      propTarget[finalKey] = reference;
+      const mirror = "_N$" + finalKey;
+      if (!finalKey.startsWith("_") && (ref.uuid || Object.prototype.hasOwnProperty.call(propTarget, mirror))) propTarget[mirror] = reference;
     }
   }
   /**
@@ -2777,8 +2778,24 @@ function configuredTools(project, tools, env = typeof process === "undefined" ? 
   return selectToolProfile(tools, merged);
 }
 
-// src/utils/proxyDiscovery.ts
+// src/utils/ProjectPath.ts
 var fs5 = __toESM(require("fs"));
+var path4 = __toESM(require("path"));
+function assertInsideDirectory(directory, target) {
+  const root = path4.resolve(directory), file = path4.resolve(target);
+  const inside = (base, value) => {
+    const relative3 = path4.relative(base, value);
+    return !relative3 || relative3 !== ".." && !relative3.startsWith(".." + path4.sep) && !path4.isAbsolute(relative3);
+  };
+  if (file === root || !inside(root, file)) throw new Error("\u8D44\u6E90\u8DEF\u5F84\u5FC5\u987B\u4F4D\u4E8E\u7ED1\u5B9A\u5DE5\u7A0B\u7684 assets \u5185");
+  let existing = file;
+  while (!fs5.existsSync(existing) && existing !== path4.dirname(existing)) existing = path4.dirname(existing);
+  if (!inside(fs5.realpathSync(root), fs5.realpathSync(existing))) throw new Error("\u8D44\u6E90\u8DEF\u5F84\u901A\u8FC7\u76EE\u5F55\u94FE\u63A5\u6307\u5411\u5DE5\u7A0B\u5916\uFF0C\u672A\u6267\u884C\u5199\u5165");
+  return file;
+}
+
+// src/utils/proxyDiscovery.ts
+var fs6 = __toESM(require("fs"));
 var pathModule2 = __toESM(require("path"));
 function isValidPort(port) {
   return typeof port === "number" && Number.isInteger(port) && port > 0 && port < 65536;
@@ -2814,7 +2831,7 @@ function readLastPortFromSettings(raw) {
 function resolveProjectRootFromProxyDir(proxyDir) {
   const projectRoot = pathModule2.resolve(proxyDir, "..", "..", "..");
   const settingsFile = pathModule2.join(projectRoot, "settings", "mcp-bridge.json");
-  if (fs5.existsSync(settingsFile)) return projectRoot;
+  if (fs6.existsSync(settingsFile)) return projectRoot;
   return null;
 }
 
@@ -2842,7 +2859,7 @@ function getScanPorts() {
   const projectRoot = configuredProjectPath || cachedProjectPath;
   if (projectRoot) {
     try {
-      const raw = fs6.readFileSync(pathModule3.join(projectRoot, "settings", "mcp-bridge.json"), "utf8");
+      const raw = fs7.readFileSync(pathModule3.join(projectRoot, "settings", "mcp-bridge.json"), "utf8");
       const lastPort = readLastPortFromSettings(raw);
       if (lastPort) extras.push(lastPort);
     } catch (e) {
@@ -2953,11 +2970,11 @@ function resolveDbUrl(url) {
     );
   }
   const target = url.startsWith("db://") ? pathModule3.resolve(cachedProjectPath, url.replace(/^db:\/\//, "")) : pathModule3.resolve(url);
-  const relative2 = pathModule3.relative(pathModule3.join(cachedProjectPath, "assets"), target);
-  if (!relative2 || relative2 === ".." || relative2.startsWith(".." + pathModule3.sep) || pathModule3.isAbsolute(relative2)) {
+  const relative3 = pathModule3.relative(pathModule3.join(cachedProjectPath, "assets"), target);
+  if (!relative3 || relative3 === ".." || relative3.startsWith(".." + pathModule3.sep) || pathModule3.isAbsolute(relative3)) {
     throw new Error("\u79BB\u7EBF\u7F16\u8F91\u8DEF\u5F84\u5FC5\u987B\u4F4D\u4E8E\u7ED1\u5B9A\u5DE5\u7A0B\u7684 assets \u5185");
   }
-  return target;
+  return assertInsideDirectory(pathModule3.join(cachedProjectPath, "assets"), target);
 }
 var observedInstances = /* @__PURE__ */ new Map();
 var clientReady = false;
@@ -2971,7 +2988,7 @@ function queryInstance(p, background = false) {
   }
   if (background) routingStats.monitorProbes++;
   else routingStats.statusProbes++;
-  const pending = new Promise((resolve4) => {
+  const pending = new Promise((resolve5) => {
     const options = {
       hostname: COCOS_HOST,
       port: p,
@@ -2983,7 +3000,7 @@ function queryInstance(p, background = false) {
       const instance = !err && info && typeof info.projectPath === "string" && pathModule3.isAbsolute(info.projectPath) ? { ...info, port: p } : null;
       if (instance) observedInstances.set(p, instance);
       else observedInstances.delete(p);
-      resolve4(instance);
+      resolve5(instance);
     });
   });
   pendingProbes.set(p, pending);
@@ -3076,7 +3093,7 @@ function selectInstance(instances, allowOffline = false) {
   }
   if (instances.length > 1) throw new Error("Multiple Cocos instances detected\uFF0C\u8BF7\u5148 set_active_instance \u6307\u5B9A\u552F\u4E00\u5DE5\u7A0B");
   if (instances.length === 0) {
-    if (allowOffline && configuredProjectPath && pathModule3.isAbsolute(configuredProjectPath) && fs6.existsSync(pathModule3.join(configuredProjectPath, "assets"))) {
+    if (allowOffline && configuredProjectPath && pathModule3.isAbsolute(configuredProjectPath) && fs7.existsSync(pathModule3.join(configuredProjectPath, "assets"))) {
       cachedProjectPath = pathModule3.resolve(configuredProjectPath);
       return null;
     }

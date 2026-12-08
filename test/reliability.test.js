@@ -34,11 +34,15 @@ test('端口重试可取消，旧代 error/listen 回调不能停止或复活新
 
 test('插件 unload 取消自动启动，监听成功持久化真实 fallback 端口', () => {
   const clock = fakeClock(), saved = [], calls = []; let listening;
+  const ipcMain = new EventEmitter();
   const main = loadSource('main.ts', { ...clock, Editor: { Profile: { load: () => ({ get: key => key === 'auto-start' ? true : 3456, set: (key, value) => saved.push([key, value]), save() {} }) } } }, {
     './core/HttpServer': { HttpServer: { config: {}, start(port, handler, cb) { calls.push(port); listening = cb; }, stop() {} } },
+    electron: { ipcMain },
     './core/Logger': { Logger: { ...quiet, flush: async () => {} } }, './core/McpRouter': { McpRouter: { handleRequest() {} } }, './IpcManager': {},
   });
-  main.load(); main.unload(); clock.tick(1000); assert.equal(calls.length, 0);
+  main.load(); assert.equal(ipcMain.listenerCount('asset-db:asset-changed'), 1);
+  main.unload(); assert.equal(ipcMain.listenerCount('asset-db:asset-changed'), 0);
+  clock.tick(1000); assert.equal(calls.length, 0);
   main.startServer(3456); listening(3457); assert.deepEqual(saved, [['last-port', 3457]]);
 });
 

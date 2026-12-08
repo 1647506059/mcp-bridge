@@ -33,7 +33,7 @@ var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: tru
 var define_MCP_BRIDGE_BUILD_default;
 var init_define_MCP_BRIDGE_BUILD = __esm({
   "<define:__MCP_BRIDGE_BUILD__>"() {
-    define_MCP_BRIDGE_BUILD_default = { version: "1.7.1", buildId: "a34a1770f25e86a1b9cbba33dec170cdf6fc4c49a24feb9fc751a8bf6aae0681", builtAt: "2026-12-08T02:48:57.248Z" };
+    define_MCP_BRIDGE_BUILD_default = { version: "1.7.4", buildId: "3c4ebc1a47b068a8276eb7bd8d7ad019a4c47963d60527302ba6e9296f22c02c", builtAt: "2026-12-08T03:12:51.562Z" };
   }
 });
 
@@ -335,7 +335,7 @@ function atomicWrite(file, content, expected) {
   }
 }
 function readBounded(file, maxBytes = 8 * 1024 * 1024) {
-  return new Promise((resolve6, reject) => {
+  return new Promise((resolve7, reject) => {
     fs.open(file, "r", (err, fd) => {
       if (err) return reject(err);
       fs.fstat(fd, (statErr, stat) => {
@@ -352,7 +352,7 @@ function readBounded(file, maxBytes = 8 * 1024 * 1024) {
               if (offset + count !== stat.size || after.size !== stat.size || after.mtimeMs !== stat.mtimeMs || after.ctimeMs !== stat.ctimeMs) {
                 return reject(new Error("\u8BFB\u53D6\u671F\u95F4\u6587\u4EF6\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u8BFB\u53D6"));
               }
-              resolve6(data.slice(0, offset + count));
+              resolve7(data.slice(0, offset + count));
             }));
           } else {
             offset += count;
@@ -532,14 +532,14 @@ async function executeEditorCapability(name, args, editor) {
     if (fs2.existsSync(target)) throw new Error("\u76EE\u6807\u9884\u5236\u4F53\u5DF2\u5B58\u5728");
     const content = (await readBounded(source, 8 * 1024 * 1024)).toString("utf8");
     assertSerializedAsset(JSON.parse(content));
-    return new Promise((resolve6, reject) => editor.assetdb.create(args.targetPath, content, (err, result) => err ? reject(err) : resolve6(result)));
+    return new Promise((resolve7, reject) => editor.assetdb.create(args.targetPath, content, (err, result) => err ? reject(err) : resolve7(result)));
   }
   const pattern = name === "list_scenes" ? "db://assets/**/*.fire" : name === "list_prefabs" ? "db://assets/**/*.prefab" : args.pattern || "db://assets/**";
   if (!pattern.startsWith("db://assets/") || pattern.includes("..")) throw new Error("\u8D44\u6E90\u67E5\u8BE2\u8303\u56F4\u5FC5\u987B\u4F4D\u4E8E db://assets \u4E0B");
-  return new Promise((resolve6, reject) => editor.assetdb.queryAssets(pattern, args.type || null, (err, items) => {
+  return new Promise((resolve7, reject) => editor.assetdb.queryAssets(pattern, args.type || null, (err, items) => {
     if (err) return reject(err);
     const limit = args.limit || 500;
-    resolve6({ items: (items || []).slice(0, limit).map((item) => ({ uuid: item.uuid, url: item.url, type: item.type })), total: (items || []).length, truncated: (items || []).length > limit });
+    resolve7({ items: (items || []).slice(0, limit).map((item) => ({ uuid: item.uuid, url: item.url, type: item.type })), total: (items || []).length, truncated: (items || []).length > limit });
   }));
 }
 var fs2, specs2;
@@ -585,8 +585,8 @@ function resolveProjectFile(project, value) {
   const root = path2.resolve(project);
   const target = path2.resolve(root, value.startsWith("db://assets") ? "assets" + value.slice(11) : value);
   const inside = (base, file) => {
-    const relative6 = path2.relative(base, file);
-    return !relative6 || !relative6.startsWith(".." + path2.sep) && relative6 !== ".." && !path2.isAbsolute(relative6);
+    const relative7 = path2.relative(base, file);
+    return !relative7 || !relative7.startsWith(".." + path2.sep) && relative7 !== ".." && !path2.isAbsolute(relative7);
   };
   if (!inside(root, target)) throw new Error("\u6587\u4EF6\u8DEF\u5F84\u8D85\u51FA\u5F53\u524D\u5DE5\u7A0B");
   let existing = target;
@@ -1129,8 +1129,32 @@ var init_HttpServer = __esm({
        * 拦截并校验请求体大小，然后传递给业务 Router
        */
       static handleRawRequest(req, res, handler) {
+        var _a, _b, _c, _d;
         res.setHeader("Content-Type", "application/json; charset=utf-8");
-        res.setHeader("Access-Control-Allow-Origin", "*");
+        const authority = (host2) => (host2.includes(":") ? "[" + host2 + "]" : host2).toLowerCase() + ":" + _HttpServer.config.port;
+        const local = (_b = (_a = req.socket) == null ? void 0 : _a.localAddress) == null ? void 0 : _b.replace(/^::ffff:/, "");
+        const hosts = new Set([_HttpServer.config.host, local].filter(Boolean).map(authority));
+        if ([_HttpServer.config.host, local].some((host2) => ["127.0.0.1", "::1", "localhost"].includes(host2))) {
+          for (const host2 of ["127.0.0.1", "::1", "localhost"]) hosts.add(authority(host2));
+        }
+        const host = (_c = req.headers) == null ? void 0 : _c.host, origin = (_d = req.headers) == null ? void 0 : _d.origin;
+        if (host && !hosts.has(host.toLowerCase()) || origin !== void 0 && (typeof origin !== "string" || ![...hosts].some((host2) => origin === "http://" + host2))) {
+          res.writeHead(403);
+          res.end(JSON.stringify({ error: "HTTP_SOURCE_REJECTED\uFF1A\u8BF7\u6C42 Host \u6216 Origin \u4E0D\u53D7\u4FE1\u4EFB" }));
+          req.resume();
+          return;
+        }
+        if (origin) {
+          res.setHeader("Access-Control-Allow-Origin", origin);
+          res.setHeader("Vary", "Origin");
+        }
+        if (req.method === "OPTIONS") {
+          res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+          res.setHeader("Access-Control-Allow-Headers", "Content-Type, MCP-Protocol-Version");
+          res.writeHead(204);
+          res.end();
+          return;
+        }
         readUtf8Body(req, MAX_REQUEST_BYTES, (err, body) => {
           if (err) {
             Logger.error(`[HTTP] ${err.message}`);
@@ -1336,8 +1360,8 @@ var init_Jsonc = __esm({
 // src/utils/ClientConfigProtection.ts
 function samePath(a, b) {
   if (typeof a !== "string" || typeof b !== "string") return false;
-  const left = path11.resolve(a), right = path11.resolve(b);
-  return path11.sep === "\\" ? left.toLowerCase() === right.toLowerCase() : left === right;
+  const left = path12.resolve(a), right = path12.resolve(b);
+  return path12.sep === "\\" ? left.toLowerCase() === right.toLowerCase() : left === right;
 }
 function mergeOwnedEntry(existing, desired) {
   var _a;
@@ -1418,12 +1442,12 @@ function updateDshPatch(source, serverName, url) {
   if (!Array.isArray(patches) || patches.length !== 1 || !patches[0] || Object.keys(patches[0]).join() !== "insert" || !Array.isArray(patches[0].insert) || patches[0].insert.length !== 1 || !entry || Object.keys(entry).some((key) => !["id", "name", "config", "disabled"].includes(key)) || entry.id !== serverName || entry.name !== "@deepseek-ai/dsh-mcp-client" || entry.disabled || ((_c = entry.config) == null ? void 0 : _c.serverName) !== serverName || ((_d = entry.config) == null ? void 0 : _d.transport) !== config.transport || ((_e = entry.config) == null ? void 0 : _e.url) !== url) throw new Error("DSH overlay \u542B\u5176\u4ED6\u6761\u76EE\u3001\u88AB\u7981\u7528\u6216\u5DF2\u624B\u52A8\u6539\u5411\uFF0C\u4FDD\u7559\u539F\u914D\u7F6E");
   return source;
 }
-var path11;
+var path12;
 var init_ClientConfigProtection = __esm({
   "src/utils/ClientConfigProtection.ts"() {
     init_define_MCP_BRIDGE_BUILD();
     init_Jsonc();
-    path11 = __toESM(require("path"));
+    path12 = __toESM(require("path"));
   }
 });
 
@@ -1438,12 +1462,12 @@ __export(McpConfigurator_exports, {
   targetPaths: () => targetPaths
 });
 function backupConfigFile(targetFile, clientName) {
-  if (!fs16.existsSync(targetFile)) {
+  if (!fs17.existsSync(targetFile)) {
     return null;
   }
   const backupPath = `${targetFile}.${Date.now()}-${crypto8.randomBytes(4).toString("hex")}.bak`;
   try {
-    fs16.copyFileSync(targetFile, backupPath, fs16.constants.COPYFILE_EXCL);
+    fs17.copyFileSync(targetFile, backupPath, fs17.constants.COPYFILE_EXCL);
     return backupPath;
   } catch (e) {
     console.error(`[McpConfigurator] \u5907\u4EFD\u914D\u7F6E\u6587\u4EF6\u5931\u8D25 (${clientName}): ${e.message}`);
@@ -1455,7 +1479,7 @@ function processTomlInjection(content, command, args) {
 }
 function projectConnection() {
   var _a;
-  const root = typeof Editor !== "undefined" && ((_a = Editor.Project) == null ? void 0 : _a.path) ? path12.resolve(Editor.Project.path) : path12.resolve(__dirname, "../../..");
+  const root = typeof Editor !== "undefined" && ((_a = Editor.Project) == null ? void 0 : _a.path) ? path13.resolve(Editor.Project.path) : path13.resolve(__dirname, "../../..");
   const serverName = "mcp-bridge-" + projectIdentity(root).slice(0, 12);
   const host = HttpServer.config.host || "127.0.0.1";
   const authority = host.includes(":") ? "[" + host + "]" : host;
@@ -1474,11 +1498,11 @@ function updatedClient(target, original) {
 }
 function scanMcpClients() {
   return targetPaths.map((target, id) => {
-    const isInstalled = !!target.file && fs16.existsSync(path12.dirname(target.file));
+    const isInstalled = !!target.file && fs17.existsSync(path13.dirname(target.file));
     let isConfigured = false, isError = false, error = "";
-    if (target.file && fs16.existsSync(target.file)) {
+    if (target.file && fs17.existsSync(target.file)) {
       try {
-        const raw = fs16.readFileSync(target.file, "utf8");
+        const raw = fs17.readFileSync(target.file, "utf8");
         isConfigured = updatedClient(target, raw) === raw;
       } catch (failure) {
         isError = true;
@@ -1498,13 +1522,13 @@ function injectMcpConfig(clientId) {
   for (const target of targets) {
     if (!target.file) continue;
     try {
-      const existed = fs16.existsSync(target.file), original = existed ? fs16.readFileSync(target.file) : void 0;
+      const existed = fs17.existsSync(target.file), original = existed ? fs17.readFileSync(target.file) : void 0;
       if (existed && !backupConfigFile(target.file, target.name)) {
         log += "\u5907\u4EFD\u5931\u8D25\uFF0C\u672A\u4FEE\u6539 " + target.name + "\n";
         continue;
       }
       const updated = updatedClient(target, original == null ? void 0 : original.toString("utf8"));
-      fs16.mkdirSync(path12.dirname(target.file), { recursive: true });
+      fs17.mkdirSync(path13.dirname(target.file), { recursive: true });
       atomicWrite(target.file, updated, original);
       log += "\u2705 [" + target.name + "] \u5DF2\u5199\u5165\u672C\u9879\u76EE\u4E13\u5C5E\u914D\u7F6E\uFF0C\u5176\u4ED6\u9879\u76EE\u6761\u76EE\u4FDD\u6301\u539F\u6837\u3002\n";
       if (target.format === "dsh") {
@@ -1518,7 +1542,7 @@ function injectMcpConfig(clientId) {
   }
   return log || (successCount ? "\u914D\u7F6E\u5B8C\u6210" : "\u672A\u627E\u5230\u6240\u9009\u5BA2\u6237\u7AEF");
 }
-var crypto8, fs16, path12, bridgeCommand, bridgeArgs, isWin, isMac, getAppdataPath, getMacAppSupportPath, getUserProfilePath, getAppDataDir, targetPaths;
+var crypto8, fs17, path13, bridgeCommand, bridgeArgs, isWin, isMac, getAppdataPath, getMacAppSupportPath, getUserProfilePath, getAppDataDir, targetPaths;
 var init_McpConfigurator = __esm({
   "src/McpConfigurator.ts"() {
     init_define_MCP_BRIDGE_BUILD();
@@ -1527,10 +1551,10 @@ var init_McpConfigurator = __esm({
     init_ProjectContext();
     init_HttpServer();
     crypto8 = __toESM(require("crypto"));
-    fs16 = __toESM(require("fs"));
-    path12 = __toESM(require("path"));
+    fs17 = __toESM(require("fs"));
+    path13 = __toESM(require("path"));
     bridgeCommand = "node";
-    bridgeArgs = [path12.resolve(__dirname, "mcp-proxy.js").replace(/\\/g, "/")];
+    bridgeArgs = [path13.resolve(__dirname, "mcp-proxy.js").replace(/\\/g, "/")];
     isWin = process.platform === "win32";
     isMac = process.platform === "darwin";
     getAppdataPath = () => process.env.APPDATA || (isWin ? process.env.USERPROFILE + "\\AppData\\Roaming" : "");
@@ -1538,37 +1562,37 @@ var init_McpConfigurator = __esm({
     getUserProfilePath = () => process.env.USERPROFILE || process.env.HOME || "";
     getAppDataDir = () => isWin ? getAppdataPath() : getMacAppSupportPath();
     targetPaths = [
-      { name: "Antigravity", file: path12.join(getUserProfilePath(), ".gemini", "config", "mcp_config.json") },
-      { name: "Cherry Studio", file: path12.join(getAppDataDir(), "cherry-studio", "mcp.json") },
-      { name: "Claude Code", file: path12.join(getUserProfilePath(), ".claude.json") },
-      { name: "Claude Desktop", file: path12.join(getAppDataDir(), "Claude", "claude_desktop_config.json") },
-      { name: "Cline", file: path12.join(getAppDataDir(), "Code", "User", "globalStorage", "saoudrizwan.claude-dev", "settings", "cline_mcp_settings.json") },
-      { name: "CodeBuddy CLI", file: path12.join(getUserProfilePath(), ".codebuddy", "mcp.json") },
-      { name: "CodeWhale", file: path12.join(getUserProfilePath(), ".codewhale", "mcp.json") },
-      { name: "Deepseek-TUI", file: path12.join(getUserProfilePath(), ".deepseek", "mcp.json") },
-      { name: "Codex", file: path12.join(getUserProfilePath(), ".codex", "config.toml"), format: "toml" },
-      { name: "Cursor", file: path12.join(getUserProfilePath(), ".cursor", "mcp.json") },
-      { name: "Gemini CLI", file: path12.join(getUserProfilePath(), ".gemini", "mcp.json") },
-      { name: "GitHub Copilot CLI", file: path12.join(getUserProfilePath(), ".config", "github-copilot", "mcp.json") },
-      { name: "Kilo Code", file: path12.join(getUserProfilePath(), ".kilo", "mcp.json") },
-      { name: "Kiro", file: path12.join(getUserProfilePath(), ".kiro", "mcp.json") },
-      { name: "OpenCode", file: path12.join(getUserProfilePath(), ".opencode", "mcp.json") },
-      { name: "Qwen Code", file: path12.join(getUserProfilePath(), ".qwen", "mcp.json") },
-      { name: "Rider GitHub Copilot", file: path12.join(getAppDataDir(), "JetBrains", "Rider", "github-copilot", "mcp.json") },
-      { name: "Roo Code", file: path12.join(getAppDataDir(), "Code", "User", "globalStorage", "rooveterinaryinc.roo-cline", "settings", "cline_mcp_settings.json") },
-      { name: "Trae", file: path12.join(getUserProfilePath(), ".trae", "mcp.json") },
-      { name: "Trae CN", file: path12.join(getUserProfilePath(), ".trae-cn", "mcp.json") },
-      { name: "VSCode GitHub Copilot", file: path12.join(getAppDataDir(), "Code", "User", "globalStorage", "github.copilot", "mcp.json") },
-      { name: "VSCode Insiders GitHub Copilot", file: path12.join(getAppDataDir(), "Code - Insiders", "User", "globalStorage", "github.copilot", "mcp.json") },
-      { name: "Windsurf", file: path12.join(getUserProfilePath(), ".codeium", "windsurf", "mcp_config.json") },
+      { name: "Antigravity", file: path13.join(getUserProfilePath(), ".gemini", "config", "mcp_config.json") },
+      { name: "Cherry Studio", file: path13.join(getAppDataDir(), "cherry-studio", "mcp.json") },
+      { name: "Claude Code", file: path13.join(getUserProfilePath(), ".claude.json") },
+      { name: "Claude Desktop", file: path13.join(getAppDataDir(), "Claude", "claude_desktop_config.json") },
+      { name: "Cline", file: path13.join(getAppDataDir(), "Code", "User", "globalStorage", "saoudrizwan.claude-dev", "settings", "cline_mcp_settings.json") },
+      { name: "CodeBuddy CLI", file: path13.join(getUserProfilePath(), ".codebuddy", "mcp.json") },
+      { name: "CodeWhale", file: path13.join(getUserProfilePath(), ".codewhale", "mcp.json") },
+      { name: "Deepseek-TUI", file: path13.join(getUserProfilePath(), ".deepseek", "mcp.json") },
+      { name: "Codex", file: path13.join(getUserProfilePath(), ".codex", "config.toml"), format: "toml" },
+      { name: "Cursor", file: path13.join(getUserProfilePath(), ".cursor", "mcp.json") },
+      { name: "Gemini CLI", file: path13.join(getUserProfilePath(), ".gemini", "mcp.json") },
+      { name: "GitHub Copilot CLI", file: path13.join(getUserProfilePath(), ".config", "github-copilot", "mcp.json") },
+      { name: "Kilo Code", file: path13.join(getUserProfilePath(), ".kilo", "mcp.json") },
+      { name: "Kiro", file: path13.join(getUserProfilePath(), ".kiro", "mcp.json") },
+      { name: "OpenCode", file: path13.join(getUserProfilePath(), ".opencode", "mcp.json") },
+      { name: "Qwen Code", file: path13.join(getUserProfilePath(), ".qwen", "mcp.json") },
+      { name: "Rider GitHub Copilot", file: path13.join(getAppDataDir(), "JetBrains", "Rider", "github-copilot", "mcp.json") },
+      { name: "Roo Code", file: path13.join(getAppDataDir(), "Code", "User", "globalStorage", "rooveterinaryinc.roo-cline", "settings", "cline_mcp_settings.json") },
+      { name: "Trae", file: path13.join(getUserProfilePath(), ".trae", "mcp.json") },
+      { name: "Trae CN", file: path13.join(getUserProfilePath(), ".trae-cn", "mcp.json") },
+      { name: "VSCode GitHub Copilot", file: path13.join(getAppDataDir(), "Code", "User", "globalStorage", "github.copilot", "mcp.json") },
+      { name: "VSCode Insiders GitHub Copilot", file: path13.join(getAppDataDir(), "Code - Insiders", "User", "globalStorage", "github.copilot", "mcp.json") },
+      { name: "Windsurf", file: path13.join(getUserProfilePath(), ".codeium", "windsurf", "mcp_config.json") },
       {
         name: "Zed",
-        file: isWin ? path12.join(getAppdataPath(), "Zed", "settings.json") : path12.join(getUserProfilePath(), ".config", "zed", "settings.json"),
+        file: isWin ? path13.join(getAppdataPath(), "Zed", "settings.json") : path13.join(getUserProfilePath(), ".config", "zed", "settings.json"),
         format: "json",
         mcpKey: "context_servers"
       }
     ];
-    targetPaths.push({ name: "DeepSeek Harness (DSH)", file: path12.join(projectConnection().root, ".dsh", "mcp-bridge.patch.json"), format: "dsh" });
+    targetPaths.push({ name: "DeepSeek Harness (DSH)", file: path13.join(projectConnection().root, ".dsh", "mcp-bridge.patch.json"), format: "dsh" });
   }
 });
 
@@ -2126,9 +2150,9 @@ var EditorInputController = class {
     const done = this.run(job);
     let timer;
     try {
-      await Promise.race([done, new Promise((resolve6) => {
+      await Promise.race([done, new Promise((resolve7) => {
         var _a2;
-        timer = setTimeout(resolve6, (_a2 = args.waitMs) != null ? _a2 : 1200);
+        timer = setTimeout(resolve7, (_a2 = args.waitMs) != null ? _a2 : 1200);
       })]);
     } finally {
       clearTimeout(timer);
@@ -2215,15 +2239,15 @@ var _CommandQueue = class _CommandQueue {
       Logger.warn(`[CommandQueue] \u6307\u4EE4\u961F\u5217\u5DF2\u6EE1\uFF08${_CommandQueue.MAX_QUEUE_LENGTH}\uFF09\uFF0C\u62D2\u7EDD\u65B0\u8BF7\u6C42`);
       return Promise.reject("\u961F\u5217\u5DF2\u6EE1\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5");
     }
-    return new Promise((resolve6, reject) => {
-      _CommandQueue.commandQueue.push({ fn, resolve: resolve6, reject, onTimeout, tool, queuedAt: Date.now() });
+    return new Promise((resolve7, reject) => {
+      _CommandQueue.commandQueue.push({ fn, resolve: resolve7, reject, onTimeout, tool, queuedAt: Date.now() });
       _CommandQueue.processNext();
     });
   }
   static processNext() {
     if (_CommandQueue.isProcessingCommand || _CommandQueue.commandQueue.length === 0) return;
     _CommandQueue.isProcessingCommand = true;
-    const { fn, resolve: resolve6, onTimeout, tool, queuedAt } = _CommandQueue.commandQueue.shift();
+    const { fn, resolve: resolve7, onTimeout, tool, queuedAt } = _CommandQueue.commandQueue.shift();
     _CommandQueue.current = { tool, queuedAt, startedAt: Date.now(), queueWaitMs: Date.now() - queuedAt };
     let completed = false;
     const timeoutId = setTimeout(() => {
@@ -2232,14 +2256,15 @@ var _CommandQueue = class _CommandQueue {
       try {
         if (onTimeout) onTimeout();
       } finally {
-        resolve6();
+        resolve7();
       }
     }, 6e4);
     const done = () => {
       if (completed) return;
       if (_CommandQueue.pendingSceneCalls > 0) {
+        clearTimeout(timeoutId);
         _CommandQueue.deferredDone = done;
-        resolve6();
+        resolve7();
         return;
       }
       completed = true;
@@ -2249,7 +2274,7 @@ var _CommandQueue = class _CommandQueue {
       _CommandQueue.deferredDone = null;
       _CommandQueue.blockedReason = "";
       _CommandQueue.isProcessingCommand = false;
-      resolve6();
+      resolve7();
       _CommandQueue.processNext();
     };
     try {
@@ -3204,8 +3229,8 @@ async function inspectUiAssets(args, db, nativeImage) {
       const url = validateAssetUrl(expected.path);
       if (!/\.png$/i.test(url)) throw new Error("\u8BF7\u9009\u62E9\u72EC\u7ACB PNG \u7EB9\u7406\u7684 db://assets/ URL");
       const file = await fs5.promises.realpath(db.urlToFspath(url));
-      const relative6 = path4.relative(root, file);
-      if (!relative6 || relative6 === ".." || relative6.startsWith(".." + path4.sep) || path4.isAbsolute(relative6)) throw new Error("\u56FE\u7247\u8D85\u51FA\u5F53\u524D assets \u76EE\u5F55");
+      const relative7 = path4.relative(root, file);
+      if (!relative7 || relative7 === ".." || relative7.startsWith(".." + path4.sep) || path4.isAbsolute(relative7)) throw new Error("\u56FE\u7247\u8D85\u51FA\u5F53\u524D assets \u76EE\u5F55");
       const metaFile = await fs5.promises.realpath(file + ".meta");
       if (metaFile !== file + ".meta") throw new Error("\u4E0D\u652F\u6301\u6307\u5411\u5176\u4ED6\u4F4D\u7F6E\u7684 .meta");
       const meta = JSON.parse((await readBounded(metaFile, 1024 * 1024)).toString("utf8"));
@@ -3284,17 +3309,17 @@ init_define_MCP_BRIDGE_BUILD();
 init_AssetUrl();
 init_BoundedValue();
 var forbiddenKeys = /* @__PURE__ */ new Set(["__proto__", "prototype", "constructor"]);
-function mapReferences(value, resolve6) {
-  if (Array.isArray(value)) return value.map((item) => mapReferences(item, resolve6));
+function mapReferences(value, resolve7) {
+  if (Array.isArray(value)) return value.map((item) => mapReferences(item, resolve7));
   if (value && typeof value === "object") {
     if (Object.prototype.hasOwnProperty.call(value, "$ref")) {
       if (Object.keys(value).length !== 1 || typeof value.$ref !== "string") throw new Error("$ref \u5FC5\u987B\u662F\u5355\u72EC\u7684\u5B57\u7B26\u4E32\u5F15\u7528");
-      return resolve6(value.$ref);
+      return resolve7(value.$ref);
     }
     const result = {};
     for (const key of Object.keys(value)) {
       if (forbiddenKeys.has(key)) throw new Error(`\u4E0D\u5141\u8BB8\u7684\u53C2\u6570\u5B57\u6BB5: ${key}`);
-      result[key] = mapReferences(value[key], resolve6);
+      result[key] = mapReferences(value[key], resolve7);
     }
     return result;
   }
@@ -3637,7 +3662,7 @@ init_SceneCapabilities();
 init_ProjectFiles();
 init_EditorCapabilities();
 init_ProjectContext();
-var fs14 = __toESM(require("fs"));
+var fs15 = __toESM(require("fs"));
 var pathModule2 = __toESM(require("path"));
 var crypto7 = __toESM(require("crypto"));
 init_Logger();
@@ -3714,18 +3739,18 @@ var AssetPatcher = class _AssetPatcher {
   /**
    * 安全创建资源 (V8 完美原子级联方案)
    */
-  static safeCreateDirectory(path13, callback) {
-    _AssetPatcher.safeCreateAsset(path13, null, callback);
+  static safeCreateDirectory(path14, callback) {
+    _AssetPatcher.safeCreateAsset(path14, null, callback);
   }
-  static safeCreateAsset(path13, content, originalCallback, postCreateModifier = null) {
+  static safeCreateAsset(path14, content, originalCallback, postCreateModifier = null) {
     try {
-      validateAssetUrl(path13);
+      validateAssetUrl(path14);
     } catch (err) {
       originalCallback(err);
       return;
     }
-    const fileName = path13.substring(path13.lastIndexOf("/") + 1);
-    let currentUrl = path13.substring(0, path13.lastIndexOf("/"));
+    const fileName = path14.substring(path14.lastIndexOf("/") + 1);
+    let currentUrl = path14.substring(0, path14.lastIndexOf("/"));
     let missingDirs = [];
     while (currentUrl !== "db://assets" && currentUrl !== "db://internal" && currentUrl !== "db://") {
       if (Editor.assetdb.exists(currentUrl)) {
@@ -3760,8 +3785,8 @@ var AssetPatcher = class _AssetPatcher {
     const deadline = setTimeout(() => {
       if (finished) return;
       reported = true;
-      CommandQueue.blockPending(`\u8D44\u6E90\u5BFC\u5165\u5C1A\u672A\u786E\u8BA4: ${path13}\uFF0C\u7981\u6B62\u76F4\u63A5\u91CD\u8BD5`);
-      originalCallback(`\u8D44\u6E90\u5BFC\u5165\u8D85\u65F6\uFF0C\u7ED3\u679C\u672A\u77E5\uFF0C\u540E\u7EED\u64CD\u4F5C\u5DF2\u6682\u505C: ${path13}`);
+      CommandQueue.blockPending(`\u8D44\u6E90\u5BFC\u5165\u5C1A\u672A\u786E\u8BA4: ${path14}\uFF0C\u7981\u6B62\u76F4\u63A5\u91CD\u8BD5`);
+      originalCallback(`\u8D44\u6E90\u5BFC\u5165\u8D85\u65F6\uFF0C\u7ED3\u679C\u672A\u77E5\uFF0C\u540E\u7EED\u64CD\u4F5C\u5DF2\u6682\u505C: ${path14}`);
     }, 3e4);
     const doneCreate = (err, msg) => {
       if (finished) return;
@@ -3789,7 +3814,7 @@ var AssetPatcher = class _AssetPatcher {
             doneCreate(err);
           }
         } else {
-          doneCreate(null, `\u8D44\u6E90\u5DF2\u5B89\u5168\u539F\u751F\u5BFC\u5165: ${path13}`);
+          doneCreate(null, `\u8D44\u6E90\u5DF2\u5B89\u5168\u539F\u751F\u5BFC\u5165: ${path14}`);
         }
       });
     } catch (err) {
@@ -4057,7 +4082,7 @@ var OfflinePrefabEditor = class {
    * @param path 相对根节点的检索路径，如 "RootNode/Body/Label"
    * @returns 目标节点在 data 数组中的索引值
    */
-  static findNodeByPath(data, path13) {
+  static findNodeByPath(data, path14) {
     const rootEntry = data[0];
     if (!rootEntry) {
       throw new Error("\u683C\u5F0F\u9519\u8BEF\uFF1A\u6570\u7EC4\u9996\u4F4D\u672A\u627E\u5230\u6709\u6548\u58F0\u660E\u5165\u53E3");
@@ -4071,10 +4096,10 @@ var OfflinePrefabEditor = class {
     } else {
       throw new Error(`\u4E0D\u652F\u6301\u7684\u79BB\u7EBF\u7F16\u8F91\u8D44\u6E90\u7C7B\u578B: ${rootEntry.__type__}`);
     }
-    if (!path13 || path13 === "" || path13 === "/") {
+    if (!path14 || path14 === "" || path14 === "/") {
       return currentNodeIdx;
     }
-    let segments = path13.split("/").filter((s) => s !== "");
+    let segments = path14.split("/").filter((s) => s !== "");
     const rootNode = data[currentNodeIdx];
     if (!isScene && rootNode && segments[0] === rootNode._name) {
       let hasSameNameChild = false;
@@ -4120,6 +4145,7 @@ var OfflinePrefabEditor = class {
    * @param op 声明式操作项
    */
   static applyOperation(data, op) {
+    var _a, _b;
     const nodeIdx = this.findNodeByPath(data, op.targetPath || "");
     const node = data[nodeIdx];
     if (!node) {
@@ -4302,68 +4328,64 @@ var OfflinePrefabEditor = class {
         throw new Error("\u514B\u9686\u5931\u8D25\uFF1A\u76EE\u6807\u6302\u8F7D\u7236\u8282\u70B9\u4E0D\u5B58\u5728");
       }
       const sourceSubtreeIndices = [];
+      const collected = /* @__PURE__ */ new Set();
+      const collect = (idx) => {
+        if (collected.has(idx)) return;
+        collected.add(idx);
+        sourceSubtreeIndices.push(idx);
+      };
       const collectSubtree = (idx) => {
         const n = data[idx];
-        if (!n) return;
-        sourceSubtreeIndices.push(idx);
+        if (!n || collected.has(idx)) return;
+        collect(idx);
         for (const compRef of n._components || []) {
-          sourceSubtreeIndices.push(compRef.__id__);
+          collect(compRef.__id__);
         }
         if (n._prefab) {
-          sourceSubtreeIndices.push(n._prefab.__id__);
+          collect(n._prefab.__id__);
         }
         for (const childRef of n._children || []) {
           collectSubtree(childRef.__id__);
         }
       };
       collectSubtree(nodeIdx);
+      const collectAuxiliary = (value) => {
+        var _a2;
+        if (!value || typeof value !== "object") return;
+        if (Number.isInteger(value.__id__)) {
+          const idx = value.__id__, item = data[idx];
+          if (!item || collected.has(idx) || ["cc.Node", "cc.Scene", "cc.Prefab", "cc.SceneAsset", "cc.PrefabInfo"].includes(item.__type__) || ((_a2 = item.node) == null ? void 0 : _a2.__id__) !== void 0) return;
+          collect(idx);
+          return;
+        }
+        for (const valueAtKey of Object.values(value)) collectAuxiliary(valueAtKey);
+      };
+      for (let i = 0; i < sourceSubtreeIndices.length; i++) collectAuxiliary(data[sourceSubtreeIndices[i]]);
       const indexMap = /* @__PURE__ */ new Map();
       const cloneStartOffset = data.length;
       sourceSubtreeIndices.forEach((oldIdx, i) => {
         indexMap.set(oldIdx, cloneStartOffset + i);
         data.push(JSON.parse(JSON.stringify(data[oldIdx])));
       });
+      const remap = (value) => {
+        if (!value || typeof value !== "object") return;
+        if (Number.isInteger(value.__id__) && indexMap.has(value.__id__)) value.__id__ = indexMap.get(value.__id__);
+        else for (const nested of Object.values(value)) remap(nested);
+      };
       for (let i = cloneStartOffset; i < data.length; i++) {
         const obj = data[i];
         if (!obj) continue;
+        remap(obj);
         if (obj.__type__ === "cc.Node") {
           obj._name = i === cloneStartOffset && op.nodeName ? op.nodeName : obj._name;
           if (i === cloneStartOffset) {
             obj._parent = { __id__: destParentIdx };
-          } else if (obj._parent && indexMap.has(obj._parent.__id__)) {
-            obj._parent = { __id__: indexMap.get(obj._parent.__id__) };
           }
-          if (obj._prefab && indexMap.has(obj._prefab.__id__)) {
-            obj._prefab = { __id__: indexMap.get(obj._prefab.__id__) };
-          }
-          if (obj._children) {
-            obj._children = obj._children.map(
-              (ref) => indexMap.has(ref.__id__) ? { __id__: indexMap.get(ref.__id__) } : ref
-            );
-          }
-          if (obj._components) {
-            obj._components = obj._components.map(
-              (ref) => indexMap.has(ref.__id__) ? { __id__: indexMap.get(ref.__id__) } : ref
-            );
-          }
+          obj._id = "";
         } else if (obj.__type__ === "cc.PrefabInfo") {
-          if (obj.root && indexMap.has(obj.root.__id__)) {
-            obj.root = { __id__: indexMap.get(obj.root.__id__) };
-          }
+          if (((_a = obj.asset) == null ? void 0 : _a.__id__) === 0 && data[0].__type__ === "cc.Prefab") obj.root = { __id__: data[0].data.__id__ };
           obj.fileId = this.generateFileId();
-        } else {
-          if (obj.node && indexMap.has(obj.node.__id__)) {
-            obj.node = { __id__: indexMap.get(obj.node.__id__) };
-          }
-          for (const [key, val] of Object.entries(obj)) {
-            if (val && typeof val === "object" && val.__id__ !== void 0) {
-              const oldTarget = val.__id__;
-              if (indexMap.has(oldTarget)) {
-                obj[key] = { __id__: indexMap.get(oldTarget) };
-              }
-            }
-          }
-        }
+        } else if (((_b = obj.node) == null ? void 0 : _b.__id__) !== void 0) obj._id = "";
       }
       if (!destParentNode._children) {
         destParentNode._children = [];
@@ -4419,12 +4441,12 @@ var OfflinePrefabEditor = class {
         op.elementType
       );
       const ref = op.referenceValue;
+      const finalKey = resolvedProp === "spriteFrame" && propTarget.__type__ === "cc.Sprite" ? "_spriteFrame" : resolvedProp;
+      if (["__proto__", "prototype", "constructor"].includes(finalKey)) throw new Error("\u5F15\u7528\u5C5E\u6027\u540D\u79F0\u65E0\u6548");
+      let reference;
       if (ref.uuid) {
-        propTarget[resolvedProp] = { __uuid__: ref.uuid };
-        if (!resolvedProp.startsWith("_N$") && !resolvedProp.startsWith("_")) {
-          propTarget["_N$" + resolvedProp] = { __uuid__: ref.uuid };
-        }
-      } else if (ref.path) {
+        reference = { __uuid__: ref.uuid };
+      } else if (typeof ref.path === "string") {
         const refNodeIdx = this.findNodeByPath(data, ref.path);
         if (ref.componentType) {
           const refCompTypeToFind = this.isUuid(ref.componentType) ? this.compressUuid(ref.componentType) : ref.componentType;
@@ -4440,11 +4462,14 @@ var OfflinePrefabEditor = class {
           if (refCompIdx === -1) {
             throw new Error(`\u8FDE\u7EBF\u5931\u8D25\uFF1A\u5F15\u7528\u7684\u76EE\u6807\u8282\u70B9\u4E0B\u672A\u5305\u542B\u7EC4\u4EF6 "${ref.componentType}"`);
           }
-          propTarget[resolvedProp] = { __id__: refCompIdx };
+          reference = { __id__: refCompIdx };
         } else {
-          propTarget[resolvedProp] = { __id__: refNodeIdx };
+          reference = { __id__: refNodeIdx };
         }
-      }
+      } else throw new Error("\u5F15\u7528\u76EE\u6807\u9700\u8981 uuid \u6216\u5185\u90E8\u8282\u70B9 path");
+      propTarget[finalKey] = reference;
+      const mirror = "_N$" + finalKey;
+      if (!finalKey.startsWith("_") && (ref.uuid || Object.prototype.hasOwnProperty.call(propTarget, mirror))) propTarget[mirror] = reference;
     }
   }
   /**
@@ -4574,7 +4599,7 @@ async function searchProject(args, root, assetsRoot) {
   let resumed = !cursor, more = false, work = 0, timedOut = false, progress = null;
   const deadline = Date.now() + 2e4;
   const pause = async () => {
-    if (++work % 128 === 0) await new Promise((resolve6) => setTimeout(resolve6, 0));
+    if (++work % 128 === 0) await new Promise((resolve7) => setTimeout(resolve7, 0));
   };
   const stopped = () => more || (timedOut = Date.now() > deadline);
   const dbUrl = (file) => "db://assets/" + path7.relative(assetsRoot, file).split(path7.sep).join("/");
@@ -4807,7 +4832,7 @@ var McpWrappers = class {
 
 // src/tools/EditorSceneTools.ts
 init_define_MCP_BRIDGE_BUILD();
-var EditorSceneTools = class {
+var EditorSceneTools = class _EditorSceneTools {
   static open(url, prefab, callback, onSettled) {
     let uuid;
     try {
@@ -4822,6 +4847,20 @@ var EditorSceneTools = class {
       callback(`\u627E\u4E0D\u5230\u8DEF\u5F84\u4E3A ${url} \u7684\u8D44\u6E90`);
       return;
     }
+    if (prefab) {
+      CommandQueue.callSceneScriptWithTimeout("mcp-bridge", "prepare-prefab-open", { uuid }, (err) => {
+        if (err) {
+          onSettled();
+          callback(err);
+          return;
+        }
+        _EditorSceneTools.openResolved(url, uuid, prefab, callback, onSettled);
+      });
+      return;
+    }
+    _EditorSceneTools.openResolved(url, uuid, prefab, callback, onSettled);
+  }
+  static openResolved(url, uuid, prefab, callback, onSettled) {
     const complete = CommandQueue.trackEditorOperation();
     let previousContext;
     let observedContext;
@@ -4912,8 +4951,8 @@ async function inspectAssetDependencies(args, assetdb) {
   if (isAssetRoot(url) || !/\.(prefab|fire|anim|mtl|json)$/i.test(url)) throw new Error("\u8BF7\u9009\u62E9\u5177\u4F53\u7684\u5E8F\u5217\u5316 JSON \u8D44\u6E90");
   const root = fs11.realpathSync(assetdb.urlToFspath("db://assets"));
   const file = fs11.realpathSync(assetdb.urlToFspath(url));
-  const relative6 = path8.relative(root, file);
-  if (!relative6 || relative6.startsWith(".." + path8.sep) || path8.isAbsolute(relative6)) throw new Error("\u8D44\u6E90\u6587\u4EF6\u8D85\u51FA\u5F53\u524D assets \u76EE\u5F55");
+  const relative7 = path8.relative(root, file);
+  if (!relative7 || relative7.startsWith(".." + path8.sep) || path8.isAbsolute(relative7)) throw new Error("\u8D44\u6E90\u6587\u4EF6\u8D85\u51FA\u5F53\u524D assets \u76EE\u5F55");
   const bytes = await readBounded(file, 8 * 1024 * 1024);
   const sourceSha256 = (0, import_crypto5.createHash)("sha256").update(bytes).digest("hex");
   if (args.sourceSha256 && args.sourceSha256 !== sourceSha256) throw new Error("\u8D44\u6E90\u5185\u5BB9\u5DF2\u53D8\u5316\uFF0C\u8BF7\u4ECE\u7B2C\u4E00\u9875\u91CD\u65B0\u68C0\u67E5");
@@ -5406,8 +5445,8 @@ async function runScriptDiagnostics(project, options = {}, runtime = {}) {
   const root = fs13.realpathSync(project);
   const config = path9.resolve(root, options.tsconfigPath || "tsconfig.json");
   const inside = (file) => {
-    const relative6 = path9.relative(root, file);
-    return relative6 !== ".." && !relative6.startsWith(".." + path9.sep) && !path9.isAbsolute(relative6);
+    const relative7 = path9.relative(root, file);
+    return relative7 !== ".." && !relative7.startsWith(".." + path9.sep) && !path9.isAbsolute(relative7);
   };
   if (!inside(config) || !fs13.existsSync(config) || !inside(fs13.realpathSync(config))) throw new Error("tsconfig \u5FC5\u987B\u662F\u5F53\u524D\u5DE5\u7A0B\u5185\u5B58\u5728\u7684\u6587\u4EF6");
   const candidates = [
@@ -5429,11 +5468,11 @@ async function runScriptDiagnostics(project, options = {}, runtime = {}) {
   if (!Number.isInteger(limit) || limit < 1 || limit > 100 || !Number.isInteger(contextLines) || contextLines < 0 || contextLines > 10) throw new Error("limit \u9700\u8981 1\u2013100\uFF0CcontextLines \u9700\u8981 0\u201310");
   const execute = runtime.execFile || import_child_process.execFile;
   const started = Date.now();
-  const result = await new Promise((resolve6) => execute(
+  const result = await new Promise((resolve7) => execute(
     runtime.execPath || process.execPath,
     [compiler, "--noEmit", "--incremental", "false", "--pretty", "false", "-p", config],
     { cwd: root, env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" }, timeout: 3e4, maxBuffer: 4 * 1024 * 1024, windowsHide: true },
-    (error, stdout, stderr) => resolve6({ error, stdout: String(stdout || ""), stderr: String(stderr || "") })
+    (error, stdout, stderr) => resolve7({ error, stdout: String(stdout || ""), stderr: String(stderr || "") })
   ));
   const output = result.stdout + "\n" + result.stderr;
   const diagnostics = [];
@@ -5493,12 +5532,12 @@ async function checkAssetReady(assetdb, options = {}) {
       } else {
         let info;
         if (typeof assetdb.assetInfoByUuid === "function") info = assetdb.assetInfoByUuid(uuid);
-        else if (typeof assetdb.queryInfoByUuid === "function") info = await new Promise((resolve6, reject) => {
+        else if (typeof assetdb.queryInfoByUuid === "function") info = await new Promise((resolve7, reject) => {
           const timer = setTimeout(() => reject(new Error("\u8D44\u6E90\u4FE1\u606F\u67E5\u8BE2\u8D85\u65F6")), Math.max(1, Math.min(1e3, deadline - Date.now())));
           try {
             assetdb.queryInfoByUuid(uuid, (err, value) => {
               clearTimeout(timer);
-              err ? reject(err) : resolve6(value);
+              err ? reject(err) : resolve7(value);
             });
           } catch (err) {
             clearTimeout(timer);
@@ -5523,7 +5562,7 @@ async function checkAssetReady(assetdb, options = {}) {
     stableObservations = identity ? identity === previous ? stableObservations + 1 : 1 : 0;
     previous = identity;
     if (stableObservations >= 2 || !waitMs || Date.now() >= deadline || status === "unavailable") break;
-    await new Promise((resolve6) => setTimeout(resolve6, Math.min(100, Math.max(0, deadline - Date.now()))));
+    await new Promise((resolve7) => setTimeout(resolve7, Math.min(100, Math.max(0, deadline - Date.now()))));
   }
   const ready = stableObservations >= 2;
   return {
@@ -5543,6 +5582,25 @@ async function checkAssetReady(assetdb, options = {}) {
 
 // src/tools/ToolDispatcher.ts
 init_SerializedValidation();
+
+// src/utils/ProjectPath.ts
+init_define_MCP_BRIDGE_BUILD();
+var fs14 = __toESM(require("fs"));
+var path10 = __toESM(require("path"));
+function assertInsideDirectory(directory, target) {
+  const root = path10.resolve(directory), file = path10.resolve(target);
+  const inside = (base, value) => {
+    const relative7 = path10.relative(base, value);
+    return !relative7 || relative7 !== ".." && !relative7.startsWith(".." + path10.sep) && !path10.isAbsolute(relative7);
+  };
+  if (file === root || !inside(root, file)) throw new Error("\u8D44\u6E90\u8DEF\u5F84\u5FC5\u987B\u4F4D\u4E8E\u7ED1\u5B9A\u5DE5\u7A0B\u7684 assets \u5185");
+  let existing = file;
+  while (!fs14.existsSync(existing) && existing !== path10.dirname(existing)) existing = path10.dirname(existing);
+  if (!inside(fs14.realpathSync(root), fs14.realpathSync(existing))) throw new Error("\u8D44\u6E90\u8DEF\u5F84\u901A\u8FC7\u76EE\u5F55\u94FE\u63A5\u6307\u5411\u5DE5\u7A0B\u5916\uFF0C\u672A\u6267\u884C\u5199\u5165");
+  return file;
+}
+
+// src/tools/ToolDispatcher.ts
 function getNewSceneTemplate() {
   return `[
   {
@@ -5969,8 +6027,8 @@ var _ToolDispatcher = class _ToolDispatcher {
           "db://internal/image/default_particle",
           "db://internal/image/default_particle.png"
         ];
-        for (const path13 of defaultPaths) {
-          const uuid = Editor.assetdb.urlToUuid(path13);
+        for (const path14 of defaultPaths) {
+          const uuid = Editor.assetdb.urlToUuid(path14);
           if (uuid) {
             args.defaultSpriteUuid = uuid;
             break;
@@ -5988,8 +6046,8 @@ var _ToolDispatcher = class _ToolDispatcher {
             const targetFspath = Editor.assetdb.urlToFspath(targetUrl);
             if (targetFspath) {
               const metaPath = targetFspath + ".meta";
-              if (fs14.existsSync(metaPath)) {
-                const meta = JSON.parse(fs14.readFileSync(metaPath, "utf8"));
+              if (fs15.existsSync(metaPath)) {
+                const meta = JSON.parse(fs15.readFileSync(metaPath, "utf8"));
                 if (meta && meta.subMetas) {
                   for (const subKey of Object.keys(meta.subMetas)) {
                     const sub = meta.subMetas[subKey];
@@ -6051,6 +6109,11 @@ var _ToolDispatcher = class _ToolDispatcher {
         const url = prefab ? args.prefabUrl : args.sceneUrl;
         const target = Editor.assetdb.urlToFspath(url);
         if (!target) return callback(`\u8D44\u6E90\u8DEF\u5F84\u89E3\u6790\u5931\u8D25: ${url}`);
+        try {
+          assertInsideDirectory(Editor.assetdb.urlToFspath("db://assets"), target);
+        } catch (err) {
+          return callback(err.message);
+        }
         const result = OfflinePrefabEditor.modify(target, args.operations, prefab ? "prefab-root" : "scene");
         if (!result.success) return callback(`\u79BB\u7EBF\u4FEE\u6539${prefab ? "\u9884\u5236\u4F53" : "\u573A\u666F"}\u5931\u8D25: ${result.error}`);
         EditorWriteTools.refreshAfterWrite(url, (err, message) => {
@@ -6155,7 +6218,7 @@ export default class NewScript extends cc.Component {
         break;
       case "read":
         const readFsPath = Editor.assetdb.urlToFspath(scriptPath);
-        if (!readFsPath || !fs14.existsSync(readFsPath)) {
+        if (!readFsPath || !fs15.existsSync(readFsPath)) {
           return callback(`\u627E\u4E0D\u5230\u811A\u672C: ${scriptPath}`);
         }
         try {
@@ -6251,7 +6314,7 @@ export default class NewScript extends cc.Component {
     const release = CommandQueue.trackEditorOperation();
     let execution;
     try {
-      execution = startJavascript(args, { context, Editor, require, fs: fs14, path: pathModule2, projectPath: Editor.Project.path });
+      execution = startJavascript(args, { context, Editor, require, fs: fs15, path: pathModule2, projectPath: Editor.Project.path });
     } catch (err) {
       release();
       callback(err.message);
@@ -6292,48 +6355,48 @@ export default class NewScript extends cc.Component {
    * @param {Function} callback 完成回调
    */
   static manageAsset(args, callback) {
-    const { action, path: path13, targetPath, content } = args;
+    const { action, path: path14, targetPath, content } = args;
     switch (action) {
       case "create":
-        if (Editor.assetdb.exists(path13)) {
-          return callback(`\u8D44\u6E90\u5DF2\u5B58\u5728: ${path13}`);
+        if (Editor.assetdb.exists(path14)) {
+          return callback(`\u8D44\u6E90\u5DF2\u5B58\u5728: ${path14}`);
         }
-        AssetPatcher.safeCreateAsset(path13, content || "", callback);
+        AssetPatcher.safeCreateAsset(path14, content || "", callback);
         break;
       case "delete":
         if (args.paths !== void 0) {
-          if (path13 !== void 0) return callback("\u6279\u91CF\u5220\u9664 paths \u4E0E\u5355\u4E2A path \u4E0D\u80FD\u540C\u65F6\u63D0\u4F9B");
+          if (path14 !== void 0) return callback("\u6279\u91CF\u5220\u9664 paths \u4E0E\u5355\u4E2A path \u4E0D\u80FD\u540C\u65F6\u63D0\u4F9B");
           EditorWriteTools.deleteAssets(args.paths, callback);
           break;
         }
-        if (!Editor.assetdb.exists(path13)) {
-          return callback(`\u627E\u4E0D\u5230\u8D44\u6E90: ${path13}`);
+        if (!Editor.assetdb.exists(path14)) {
+          return callback(`\u627E\u4E0D\u5230\u8D44\u6E90: ${path14}`);
         }
-        EditorWriteTools.deleteAsset(path13, (err) => {
-          callback(err, err ? null : `\u8D44\u6E90\u5DF2\u5220\u9664: ${path13}`);
+        EditorWriteTools.deleteAsset(path14, (err) => {
+          callback(err, err ? null : `\u8D44\u6E90\u5DF2\u5220\u9664: ${path14}`);
         });
         break;
       case "move":
-        EditorWriteTools.moveAsset(path13, targetPath, callback);
+        EditorWriteTools.moveAsset(path14, targetPath, callback);
         break;
       case "get_info":
         if (!Editor || !Editor.assetdb) {
           return callback(`\u5F53\u524D\u7F16\u8F91\u5668\u8D44\u4EA7\u6570\u636E\u5E93\u5BF9\u8C61\u4E3A\u7A7A\uFF0C\u65E0\u6CD5\u8C03\u7528\u7BA1\u7406`);
         }
-        if (!Editor.assetdb.exists(path13)) {
-          return callback(`\u627E\u4E0D\u5230\u8D44\u6E90: ${path13}`);
+        if (!Editor.assetdb.exists(path14)) {
+          return callback(`\u627E\u4E0D\u5230\u8D44\u6E90: ${path14}`);
         }
         if (typeof Editor.assetdb.queryInfoByUrl === "function") {
-          Editor.assetdb.queryInfoByUrl(path13, (err, info) => {
+          Editor.assetdb.queryInfoByUrl(path14, (err, info) => {
             if (err) return callback(`\u67E5\u8BE2\u5931\u8D25: ${err.message}`);
-            if (!info) return callback(`\u627E\u4E0D\u5230\u8D44\u6E90\u4FE1\u606F: ${path13}`);
+            if (!info) return callback(`\u627E\u4E0D\u5230\u8D44\u6E90\u4FE1\u606F: ${path14}`);
             callback(null, info);
           });
         } else if (typeof Editor.assetdb.urlToUuid === "function" && typeof Editor.assetdb.queryInfoByUuid === "function") {
-          const uuid = Editor.assetdb.urlToUuid(path13);
+          const uuid = Editor.assetdb.urlToUuid(path14);
           Editor.assetdb.queryInfoByUuid(uuid, (err, info) => {
             if (err) return callback(`\u67E5\u8BE2\u5931\u8D25: ${err.message}`);
-            if (!info) return callback(`\u627E\u4E0D\u5230\u8D44\u6E90\u4FE1\u606F: ${path13}`);
+            if (!info) return callback(`\u627E\u4E0D\u5230\u8D44\u6E90\u4FE1\u606F: ${path14}`);
             callback(null, info);
           });
         } else {
@@ -6345,7 +6408,7 @@ export default class NewScript extends cc.Component {
             (k) => k.toLowerCase().includes("info") || k.toLowerCase().includes("query") || k.toLowerCase().includes("uuid")
           );
           try {
-            const uuid = Editor.assetdb.urlToUuid(path13);
+            const uuid = Editor.assetdb.urlToUuid(path14);
             if (uuid && typeof Editor.assetdb.assetInfoByUuid === "function") {
               const info = Editor.assetdb.assetInfoByUuid(uuid);
               if (info) {
@@ -6364,47 +6427,47 @@ export default class NewScript extends cc.Component {
   }
   // 场景管理
   static sceneManagement(args, callback) {
-    const { action, path: path13, targetPath, name } = args;
+    const { action, path: path14, targetPath, name } = args;
     switch (action) {
       case "create":
-        if (Editor.assetdb.exists(path13)) {
-          return callback(`\u573A\u666F\u5DF2\u5B58\u5728: ${path13}`);
+        if (Editor.assetdb.exists(path14)) {
+          return callback(`\u573A\u666F\u5DF2\u5B58\u5728: ${path14}`);
         }
-        AssetPatcher.safeCreateAsset(path13, getNewSceneTemplate(), callback, null);
+        AssetPatcher.safeCreateAsset(path14, getNewSceneTemplate(), callback, null);
         break;
       case "delete":
-        if (!Editor.assetdb.exists(path13)) {
-          return callback(`\u627E\u4E0D\u5230\u573A\u666F: ${path13}`);
+        if (!Editor.assetdb.exists(path14)) {
+          return callback(`\u627E\u4E0D\u5230\u573A\u666F: ${path14}`);
         }
-        EditorWriteTools.deleteAsset(path13, (err) => {
-          callback(err, err ? null : `\u573A\u666F\u5DF2\u5220\u9664: ${path13}`);
+        EditorWriteTools.deleteAsset(path14, (err) => {
+          callback(err, err ? null : `\u573A\u666F\u5DF2\u5220\u9664: ${path14}`);
         });
         break;
       case "duplicate":
-        if (!Editor.assetdb.exists(path13)) {
-          return callback(`\u6E90\u573A\u666F\u4E0D\u5B58\u5728: ${path13}`);
+        if (!Editor.assetdb.exists(path14)) {
+          return callback(`\u6E90\u573A\u666F\u4E0D\u5B58\u5728: ${path14}`);
         }
         if (Editor.assetdb.exists(targetPath)) {
           return callback(`\u76EE\u6807\u573A\u666F\u5DF2\u5B58\u5728: ${targetPath}`);
         }
-        const sourceFsPath = Editor.assetdb.urlToFspath(path13);
-        if (!sourceFsPath || !fs14.existsSync(sourceFsPath)) {
-          return callback(`\u5B9A\u4F4D\u6E90\u573A\u666F\u6587\u4EF6\u5931\u8D25: ${path13}`);
+        const sourceFsPath = Editor.assetdb.urlToFspath(path14);
+        if (!sourceFsPath || !fs15.existsSync(sourceFsPath)) {
+          return callback(`\u5B9A\u4F4D\u6E90\u573A\u666F\u6587\u4EF6\u5931\u8D25: ${path14}`);
         }
         try {
-          const content = fs14.readFileSync(sourceFsPath, "utf-8");
+          const content = fs15.readFileSync(sourceFsPath, "utf-8");
           AssetPatcher.safeCreateAsset(targetPath, content, callback, null);
         } catch (e) {
           callback(`Duplicate failed: ${e.message}`);
         }
         break;
       case "get_info":
-        if (Editor.assetdb.exists(path13)) {
-          const uuid = Editor.assetdb.urlToUuid(path13);
+        if (Editor.assetdb.exists(path14)) {
+          const uuid = Editor.assetdb.urlToUuid(path14);
           const info = Editor.assetdb.assetInfoByUuid(uuid);
-          callback(null, info || { url: path13, uuid, exists: true });
+          callback(null, info || { url: path14, uuid, exists: true });
         } else {
-          return callback(`\u627E\u4E0D\u5230\u573A\u666F: ${path13}`);
+          return callback(`\u627E\u4E0D\u5230\u573A\u666F: ${path14}`);
         }
         break;
       default:
@@ -6677,6 +6740,7 @@ CCProgram fs %{
           if (properties.defines) {
             tech.defines = Object.assign(tech.defines || {}, properties.defines);
           }
+          if (properties.uniforms) tech.props = Object.assign(tech.props || {}, properties.uniforms);
           atomicWrite(fspath, JSON.stringify(matData, null, 2), content);
           Editor.assetdb.refresh(matPath, (err) => {
             callback(err ? `\u6750\u8D28\u5DF2\u5199\u5165\uFF0C\u4F46 AssetDB \u5237\u65B0\u5931\u8D25: ${err.message || err}` : null, err ? null : `\u6750\u8D28\u5DF2\u66F4\u65B0: ${matPath}`);
@@ -6720,91 +6784,71 @@ CCProgram fs %{
    * @param {Function} [postCreateModifier] 修改 Meta 的可选回调
    */
   static manageTexture(args, callback) {
-    const { action, path: path13, properties } = args;
+    const { action, path: path14, properties } = args;
     switch (action) {
       case "create":
-        if (Editor.assetdb.exists(path13)) {
-          return callback(`\u7EB9\u7406\u5DF2\u5B58\u5728: ${path13}`);
+        if (Editor.assetdb.exists(path14)) {
+          return callback(`\u7EB9\u7406\u5DF2\u5B58\u5728: ${path14}`);
         }
         let base64Data = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4nGNgAAIAAAUAAXpeqz8AAAAASUVORK5CYII=";
         if (properties && properties.content) {
           base64Data = properties.content;
         }
         const textureBuffer = Buffer.from(base64Data, "base64");
-        AssetPatcher.safeCreateAsset(path13, textureBuffer, callback, (doneCreate) => {
-          if (properties && (properties.border || properties.type)) {
-            const uuid2 = Editor.assetdb.urlToUuid(path13);
-            if (!uuid2) return doneCreate(null, `\u7EB9\u7406\u5DF2\u521B\u5EFA\uFF0C\u4F46\u672A\u80FD\u7ACB\u5373\u83B7\u53D6 UUID\u3002`);
-            setTimeout(() => {
-              const meta2 = Editor.assetdb.loadMeta(uuid2);
-              if (meta2) {
-                let changed2 = false;
-                if (properties.type) {
-                  meta2.type = properties.type;
-                  changed2 = true;
-                }
-                if (properties.border) {
-                  meta2.type = "sprite";
-                  const subKeys = Object.keys(meta2.subMetas);
-                  if (subKeys.length > 0) {
-                    const subMeta = meta2.subMetas[subKeys[0]];
-                    subMeta.border = properties.border;
-                    changed2 = true;
-                  }
-                }
-                if (changed2) {
-                  Editor.assetdb.saveMeta(uuid2, JSON.stringify(meta2), (metaErr) => {
-                    if (metaErr) Editor.warn(`\u4FDD\u5B58\u8D44\u6E90 Meta \u5931\u8D25 ${path13}: ${metaErr}`);
-                    doneCreate(null, `\u7EB9\u7406\u5DF2\u521B\u5EFA\u5E76\u66F4\u65B0 Meta: ${path13}`);
-                  });
-                  return;
-                }
-              }
-              doneCreate(null, `\u7EB9\u7406\u5DF2\u521B\u5EFA: ${path13}`);
-            }, 100);
-          } else {
-            doneCreate(null, `\u7EB9\u7406\u5DF2\u521B\u5EFA: ${path13}`);
+        AssetPatcher.safeCreateAsset(path14, textureBuffer, callback, (doneCreate) => {
+          const settings = { ...properties };
+          delete settings.content;
+          if (!Object.keys(settings).length) return doneCreate(null, "\u7EB9\u7406\u5DF2\u521B\u5EFA: " + path14);
+          try {
+            _ToolDispatcher.manageTexture({ action: "update", path: path14, properties: settings }, (err, result) => {
+              doneCreate(
+                err ? "\u7EB9\u7406\u5DF2\u521B\u5EFA\uFF0C\u4F46 Meta \u66F4\u65B0\u5931\u8D25: " + (err.message || err) : null,
+                err ? void 0 : "\u7EB9\u7406\u5DF2\u521B\u5EFA: " + path14 + "\uFF1B" + result
+              );
+            });
+          } catch (err) {
+            doneCreate("\u7EB9\u7406\u5DF2\u521B\u5EFA\uFF0C\u4F46 Meta \u66F4\u65B0\u5931\u8D25: " + (err.message || err));
           }
         });
         break;
       case "delete":
-        if (!Editor.assetdb.exists(path13)) {
-          return callback(`\u627E\u4E0D\u5230\u7EB9\u7406: ${path13}`);
+        if (!Editor.assetdb.exists(path14)) {
+          return callback(`\u627E\u4E0D\u5230\u7EB9\u7406: ${path14}`);
         }
-        EditorWriteTools.deleteAsset(path13, (err) => {
-          callback(err, err ? null : `\u7EB9\u7406\u5DF2\u5220\u9664: ${path13}`);
+        EditorWriteTools.deleteAsset(path14, (err) => {
+          callback(err, err ? null : `\u7EB9\u7406\u5DF2\u5220\u9664: ${path14}`);
         });
         break;
       case "get_info":
-        if (Editor.assetdb.exists(path13)) {
-          const uuid2 = Editor.assetdb.urlToUuid(path13);
+        if (Editor.assetdb.exists(path14)) {
+          const uuid2 = Editor.assetdb.urlToUuid(path14);
           const info = Editor.assetdb.assetInfoByUuid(uuid2);
-          callback(null, info || { url: path13, uuid: uuid2, exists: true });
+          callback(null, info || { url: path14, uuid: uuid2, exists: true });
         } else {
-          callback(`\u627E\u4E0D\u5230\u7EB9\u7406: ${path13}`);
+          callback(`\u627E\u4E0D\u5230\u7EB9\u7406: ${path14}`);
         }
         break;
       case "save":
       // 兼容 AI 幻觉
       case "update":
-        if (!Editor.assetdb.exists(path13)) {
-          return callback(`\u627E\u4E0D\u5230\u7EB9\u7406: ${path13}`);
+        if (!Editor.assetdb.exists(path14)) {
+          return callback(`\u627E\u4E0D\u5230\u7EB9\u7406: ${path14}`);
         }
-        const uuid = Editor.assetdb.urlToUuid(path13);
+        const uuid = Editor.assetdb.urlToUuid(path14);
         let meta = Editor.assetdb.loadMeta(uuid);
         if (!meta) {
           try {
-            const fspath = Editor.assetdb.urlToFspath(path13);
+            const fspath = Editor.assetdb.urlToFspath(path14);
             const metaPath = fspath + ".meta";
-            if (fs14.existsSync(metaPath)) {
-              const metaContent = fs14.readFileSync(metaPath, "utf-8");
+            if (fs15.existsSync(metaPath)) {
+              const metaContent = fs15.readFileSync(metaPath, "utf-8");
               meta = JSON.parse(metaContent);
             }
           } catch (e) {
           }
         }
         if (!meta) {
-          return callback(`\u52A0\u8F7D\u8D44\u6E90 Meta \u5931\u8D25: ${path13}`);
+          return callback(`\u52A0\u8F7D\u8D44\u6E90 Meta \u5931\u8D25: ${path14}`);
         }
         let changed = false;
         if (properties) {
@@ -6822,46 +6866,43 @@ CCProgram fs %{
               changed = true;
             }
           }
-          if (properties.border) {
+          if (properties.border !== void 0) {
+            const border = properties.border;
+            if (!Array.isArray(border) || border.length !== 4 || !border.every((value) => Number.isFinite(value) && value >= 0)) {
+              return callback("\u4E5D\u5BAB\u683C\u8FB9\u8DDD\u9700\u8981\u4E0A\u3001\u4E0B\u3001\u5DE6\u3001\u53F3\u56DB\u4E2A\u975E\u8D1F\u6570");
+            }
+            const frames = Object.values(meta.subMetas || {}).filter((frame2) => frame2 && (frame2.importer === "sprite-frame" || !frame2.importer && (frame2.border !== void 0 || frame2.borderTop !== void 0)));
+            if (frames.length !== 1) {
+              return callback("\u4E5D\u5BAB\u683C\u9700\u8981\u552F\u4E00\u7684\u5DF2\u5BFC\u5165 SpriteFrame: " + path14);
+            }
+            const frame = frames[0];
+            const keys = ["borderTop", "borderBottom", "borderLeft", "borderRight"];
+            if (frame.border !== void 0 && !keys.some((key) => key in frame)) {
+              if (!Array.isArray(frame.border) || border.some((value, index) => value !== frame.border[index])) {
+                frame.border = border;
+                changed = true;
+              }
+            } else {
+              for (const [index, key] of keys.entries()) {
+                if (frame[key] !== border[index]) {
+                  frame[key] = border[index];
+                  changed = true;
+                }
+              }
+            }
             if (meta.type !== "sprite") {
               meta.type = "sprite";
               changed = true;
-            }
-            const subKeys = Object.keys(meta.subMetas);
-            if (subKeys.length > 0) {
-              const subMeta = meta.subMetas[subKeys[0]];
-              const newBorder = properties.border;
-              if (subMeta.border !== void 0) {
-                const oldBorder = subMeta.border;
-                if (!oldBorder || oldBorder[0] !== newBorder[0] || oldBorder[1] !== newBorder[1] || oldBorder[2] !== newBorder[2] || oldBorder[3] !== newBorder[3]) {
-                  subMeta.border = newBorder;
-                  changed = true;
-                }
-              } else if (subMeta.borderTop !== void 0) {
-                if (subMeta.borderTop !== newBorder[0] || subMeta.borderBottom !== newBorder[1] || subMeta.borderLeft !== newBorder[2] || subMeta.borderRight !== newBorder[3]) {
-                  subMeta.borderTop = newBorder[0];
-                  subMeta.borderBottom = newBorder[1];
-                  subMeta.borderLeft = newBorder[2];
-                  subMeta.borderRight = newBorder[3];
-                  changed = true;
-                }
-              } else {
-                subMeta.borderTop = newBorder[0];
-                subMeta.borderBottom = newBorder[1];
-                subMeta.borderLeft = newBorder[2];
-                subMeta.borderRight = newBorder[3];
-                changed = true;
-              }
             }
           }
         }
         if (changed) {
           Editor.assetdb.saveMeta(uuid, JSON.stringify(meta), (err) => {
             if (err) return callback(`\u4FDD\u5B58 Meta \u5931\u8D25: ${err}`);
-            callback(null, `\u7EB9\u7406\u5DF2\u66F4\u65B0: ${path13}`);
+            callback(null, `\u7EB9\u7406\u5DF2\u66F4\u65B0: ${path14}`);
           });
         } else {
-          callback(null, `\u8D44\u6E90\u4E0D\u9700\u8981\u66F4\u65B0: ${path13}`);
+          callback(null, `\u8D44\u6E90\u4E0D\u9700\u8981\u66F4\u65B0: ${path14}`);
         }
         break;
       default:
@@ -6883,8 +6924,8 @@ CCProgram fs %{
     if (/\.(prefab|fire|scene|meta)$/i.test(filePath) || /\.(prefab|fire|scene|meta)$/i.test(fspath)) {
       return callback("\u573A\u666F\u3001\u9884\u5236\u4F53\u548C meta \u4E0D\u80FD\u901A\u8FC7\u6587\u672C\u7F16\u8F91\u5DE5\u5177\u4FEE\u6539\uFF0C\u8BF7\u4F7F\u7528\u5BF9\u5E94 MCP \u5DE5\u5177");
     }
-    const fs17 = require("fs");
-    if (!fs17.existsSync(fspath)) {
+    const fs18 = require("fs");
+    if (!fs18.existsSync(fspath)) {
       return callback(`\u6587\u4EF6\u4E0D\u5B58\u5728: ${fspath}`);
     }
     try {
@@ -6989,7 +7030,7 @@ CCProgram fs %{
     if (!fspath) {
       return callback(`\u627E\u4E0D\u5230\u6587\u4EF6\u6216 URL \u65E0\u6548: ${filePath}`);
     }
-    if (!fs14.existsSync(fspath)) {
+    if (!fs15.existsSync(fspath)) {
       return callback(`\u6587\u4EF6\u4E0D\u5B58\u5728: ${fspath}`);
     }
     try {
@@ -7428,7 +7469,7 @@ init_Logger();
 
 // src/IpcManager.ts
 init_define_MCP_BRIDGE_BUILD();
-var fs15 = __toESM(require("fs"));
+var fs16 = __toESM(require("fs"));
 var IpcManager = class {
   /**
    * 获取所有 IPC 消息列表
@@ -7436,11 +7477,11 @@ var IpcManager = class {
    */
   static getIpcMessages() {
     const docPath = Editor.url("packages://mcp-bridge/docs/IPC_MESSAGES.md");
-    if (!fs15.existsSync(docPath)) {
+    if (!fs16.existsSync(docPath)) {
       Editor.error(`[IPC \u7BA1\u7406\u5668] \u627E\u4E0D\u5230\u6587\u6863\u6587\u4EF6: ${docPath}`);
       return [];
     }
-    const content = fs15.readFileSync(docPath, "utf-8");
+    const content = fs16.readFileSync(docPath, "utf-8");
     const messages = [];
     const regex = /### `(.*?)`\r?\n([\s\S]*?)(?=### `|$)/g;
     let match;
@@ -7479,16 +7520,16 @@ var IpcManager = class {
    */
   static testIpcMessage(name, args) {
     if (args === void 0) args = null;
-    return new Promise((resolve6) => {
+    return new Promise((resolve7) => {
       try {
         if (Editor.Ipc.sendToMain) {
           Editor.Ipc.sendToMain(name, args);
-          resolve6({ success: true, message: "\u6D88\u606F\u5DF2\u53D1\u9001 (sendToMain)" });
+          resolve7({ success: true, message: "\u6D88\u606F\u5DF2\u53D1\u9001 (sendToMain)" });
         } else {
-          resolve6({ success: false, message: "Editor.Ipc.sendToMain \u4E0D\u53EF\u7528" });
+          resolve7({ success: false, message: "Editor.Ipc.sendToMain \u4E0D\u53EF\u7528" });
         }
       } catch (e) {
-        resolve6({ success: false, message: `\u9519\u8BEF: ${e.message}` });
+        resolve7({ success: false, message: `\u9519\u8BEF: ${e.message}` });
       }
     });
   }
@@ -7644,14 +7685,14 @@ function resolveBuildDest(projectPath, buildPath, actualPlatform) {
 // src/core/PanelStatus.ts
 init_define_MCP_BRIDGE_BUILD();
 var import_child_process2 = require("child_process");
-var path10 = __toESM(require("path"));
+var path11 = __toESM(require("path"));
 init_ProjectContext();
 function gitValue(projectPath, args) {
-  return new Promise((resolve6) => (0, import_child_process2.execFile)(
+  return new Promise((resolve7) => (0, import_child_process2.execFile)(
     "git",
     args,
     { cwd: projectPath, timeout: 2e3, windowsHide: true, maxBuffer: 4096 },
-    (err, stdout) => resolve6(err ? "\u2014" : stdout.trim())
+    (err, stdout) => resolve7(err ? "\u2014" : stdout.trim())
   ));
 }
 async function queryPanelStatus(config) {
@@ -7670,7 +7711,7 @@ async function queryPanelStatus(config) {
     updatedAt: (/* @__PURE__ */ new Date()).toISOString(),
     endpoint: config.active ? `http://${(config.host || "127.0.0.1").includes(":") ? "[" + config.host + "]" : config.host || "127.0.0.1"}:${config.port}${projectEndpoint()}` : "",
     projectContext: getProjectContext(),
-    cli: `node "${path10.join(projectPath, "packages/mcp-bridge/dist/mcp-proxy.js")}" ${config.port}`,
+    cli: `node "${path11.join(projectPath, "packages/mcp-bridge/dist/mcp-proxy.js")}" ${config.port}`,
     tools: configuredTools(projectPath, getToolsList()).length,
     resources: McpWrappers.getResourcesList().length,
     requests: CallActivity.totalCalls,
@@ -7739,7 +7780,7 @@ module.exports = {
     openPanelMenu(Editor, name);
   },
   querySpriteFrameUuid(event, uuid) {
-    const fs17 = require("fs");
+    const fs18 = require("fs");
     try {
       const url = Editor.assetdb.uuidToUrl(uuid);
       if (!url) {
@@ -7750,8 +7791,8 @@ module.exports = {
         return event.reply && event.reply(null, null);
       }
       const metaPath = fspath + ".meta";
-      if (fs17.existsSync(metaPath)) {
-        const meta = JSON.parse(fs17.readFileSync(metaPath, "utf8"));
+      if (fs18.existsSync(metaPath)) {
+        const meta = JSON.parse(fs18.readFileSync(metaPath, "utf8"));
         if (meta && meta.subMetas) {
           const subKeys = Object.keys(meta.subMetas);
           for (let k of subKeys) {
@@ -8000,8 +8041,8 @@ module.exports = {
         "Editor.Selection.curGlobalActivate"
       ];
       const checklistResults = {};
-      forumChecklist.forEach((path13) => {
-        const parts = path13.split(".");
+      forumChecklist.forEach((path14) => {
+        const parts = path14.split(".");
         let curr = global;
         let exists = true;
         for (const part of parts) {
@@ -8012,7 +8053,7 @@ module.exports = {
             break;
           }
         }
-        checklistResults[path13] = exists ? typeof curr === "function" ? `Available(${getArgs(curr)})` : "Available" : "Missing";
+        checklistResults[path14] = exists ? typeof curr === "function" ? `Available(${getArgs(curr)})` : "Available" : "Missing";
       });
       Logger.info(`[API \u68C0\u67E5\u5668] \u6807\u51C6\u5BF9\u8C61:
 ${JSON.stringify(report, null, 2)}`);
@@ -8020,12 +8061,12 @@ ${JSON.stringify(report, null, 2)}`);
 ${JSON.stringify(checklistResults, null, 2)}`);
       const ipcReport = {};
       const builtinPackages = ["scene", "builder", "assets"];
-      const fs17 = require("fs");
+      const fs18 = require("fs");
       builtinPackages.forEach((pkgName) => {
         try {
           const pkgPath = Editor.url(`packages://${pkgName}/package.json`);
-          if (pkgPath && fs17.existsSync(pkgPath)) {
-            const pkgData = JSON.parse(fs17.readFileSync(pkgPath, "utf-8"));
+          if (pkgPath && fs18.existsSync(pkgPath)) {
+            const pkgData = JSON.parse(fs18.readFileSync(pkgPath, "utf-8"));
             if (pkgData.messages) {
               ipcReport[pkgName] = Object.keys(pkgData.messages);
             } else {

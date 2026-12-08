@@ -65,6 +65,7 @@ const EditorWriteTools_1 = require("./EditorWriteTools");
 const ScriptDiagnostics_1 = require("./ScriptDiagnostics");
 const AssetReadiness_1 = require("./AssetReadiness");
 const SerializedValidation_1 = require("../utils/SerializedValidation");
+const ProjectPath_1 = require("../utils/ProjectPath");
 function getNewSceneTemplate() {
     return `[
   {
@@ -576,6 +577,12 @@ class ToolDispatcher {
                 const target = Editor.assetdb.urlToFspath(url);
                 if (!target)
                     return callback(`资源路径解析失败: ${url}`);
+                try {
+                    (0, ProjectPath_1.assertInsideDirectory)(Editor.assetdb.urlToFspath("db://assets"), target);
+                }
+                catch (err) {
+                    return callback(err.message);
+                }
                 const result = OfflinePrefabEditor_1.OfflinePrefabEditor.modify(target, args.operations, prefab ? "prefab-root" : "scene");
                 if (!result.success)
                     return callback(`离线修改${prefab ? "预制体" : "场景"}失败: ${result.error}`);
@@ -1225,6 +1232,8 @@ CCProgram fs %{
                     if (properties.defines) {
                         tech.defines = Object.assign(tech.defines || {}, properties.defines);
                     }
+                    if (properties.uniforms)
+                        tech.props = Object.assign(tech.props || {}, properties.uniforms);
                     (0, AtomicFile_1.atomicWrite)(fspath, JSON.stringify(matData, null, 2), content);
                     Editor.assetdb.refresh(matPath, (err) => {
                         callback(err ? `材质已写入，但 AssetDB 刷新失败: ${err.message || err}` : null, err ? null : `材质已更新: ${matPath}`);
@@ -1283,44 +1292,18 @@ CCProgram fs %{
                 }
                 const textureBuffer = Buffer.from(base64Data, "base64");
                 AssetPatcher_1.AssetPatcher.safeCreateAsset(path, textureBuffer, callback, (doneCreate) => {
-                    // 如果有 9-slice 等附加属性配置，更新 Meta
-                    if (properties && (properties.border || properties.type)) {
-                        const uuid = Editor.assetdb.urlToUuid(path);
-                        if (!uuid)
-                            return doneCreate(null, `纹理已创建，但未能立即获取 UUID。`);
-                        // 稍微延迟确保刚在内存中创建完的 Meta 对象可读
-                        setTimeout(() => {
-                            const meta = Editor.assetdb.loadMeta(uuid);
-                            if (meta) {
-                                let changed = false;
-                                if (properties.type) {
-                                    meta.type = properties.type;
-                                    changed = true;
-                                }
-                                // 设置 9-slice (border)
-                                if (properties.border) {
-                                    meta.type = "sprite";
-                                    const subKeys = Object.keys(meta.subMetas);
-                                    if (subKeys.length > 0) {
-                                        const subMeta = meta.subMetas[subKeys[0]];
-                                        subMeta.border = properties.border;
-                                        changed = true;
-                                    }
-                                }
-                                if (changed) {
-                                    Editor.assetdb.saveMeta(uuid, JSON.stringify(meta), (metaErr) => {
-                                        if (metaErr)
-                                            Editor.warn(`保存资源 Meta 失败 ${path}: ${metaErr}`);
-                                        doneCreate(null, `纹理已创建并更新 Meta: ${path}`);
-                                    });
-                                    return; // 内部完成
-                                }
-                            }
-                            doneCreate(null, `纹理已创建: ${path}`);
-                        }, 100);
+                    const settings = { ...properties };
+                    delete settings.content;
+                    if (!Object.keys(settings).length)
+                        return doneCreate(null, '纹理已创建: ' + path);
+                    // 创建与更新共用同一套 Meta 字段映射和保存回执，失败时保留已创建的事实。
+                    try {
+                        ToolDispatcher.manageTexture({ action: 'update', path, properties: settings }, (err, result) => {
+                            doneCreate(err ? '纹理已创建，但 Meta 更新失败: ' + (err.message || err) : null, err ? undefined : '纹理已创建: ' + path + '；' + result);
+                        });
                     }
-                    else {
-                        doneCreate(null, `纹理已创建: ${path}`);
+                    catch (err) {
+                        doneCreate('纹理已创建，但 Meta 更新失败: ' + (err.message || err));
                     }
                 });
                 break;
@@ -1386,56 +1369,35 @@ CCProgram fs %{
                             changed = true;
                         }
                     }
-                    // 更新 9-slice border
-                    if (properties.border) {
-                        // 确保类型是 sprite
+                    if (properties.border !== undefined) {
+                        const border = properties.border;
+                        if (!Array.isArray(border) || border.length !== 4 || !border.every(value => Number.isFinite(value) && value >= 0)) {
+                            return callback("九宫格边距需要上、下、左、右四个非负数");
+                        }
+                        const frames = Object.values(meta.subMetas || {}).filter((frame) => frame &&
+                            (frame.importer === "sprite-frame" || (!frame.importer && (frame.border !== undefined || frame.borderTop !== undefined))));
+                        if (frames.length !== 1) {
+                            return callback("九宫格需要唯一的已导入 SpriteFrame: " + path);
+                        }
+                        const frame = frames[0];
+                        const keys = ["borderTop", "borderBottom", "borderLeft", "borderRight"];
+                        if (frame.border !== undefined && !keys.some(key => key in frame)) {
+                            if (!Array.isArray(frame.border) || border.some((value, index) => value !== frame.border[index])) {
+                                frame.border = border;
+                                changed = true;
+                            }
+                        }
+                        else {
+                            for (const [index, key] of keys.entries()) {
+                                if (frame[key] !== border[index]) {
+                                    frame[key] = border[index];
+                                    changed = true;
+                                }
+                            }
+                        }
                         if (meta.type !== "sprite") {
                             meta.type = "sprite";
                             changed = true;
-                        }
-                        // 找到 SubMeta
-                        // Cocos Meta 结构: { subMetas: { "textureName": { ... } } }
-                        // 注意：Cocos 2.x 的 meta 结构因版本而异，旧版可能使用 border: [t, b, l, r] 数组，
-                        // 而新版 (如 2.3.x+) 通常使用 borderTop, borderBottom 等独立字段。
-                        // 此处逻辑实现了兼容性处理。
-                        const subKeys = Object.keys(meta.subMetas);
-                        if (subKeys.length > 0) {
-                            const subMeta = meta.subMetas[subKeys[0]];
-                            const newBorder = properties.border; // [top, bottom, left, right]
-                            // 方式 1: standard array style
-                            if (subMeta.border !== undefined) {
-                                const oldBorder = subMeta.border;
-                                if (!oldBorder ||
-                                    oldBorder[0] !== newBorder[0] ||
-                                    oldBorder[1] !== newBorder[1] ||
-                                    oldBorder[2] !== newBorder[2] ||
-                                    oldBorder[3] !== newBorder[3]) {
-                                    subMeta.border = newBorder;
-                                    changed = true;
-                                }
-                            }
-                            // 方式 2: individual fields style (common in 2.3.x)
-                            else if (subMeta.borderTop !== undefined) {
-                                // top, bottom, left, right
-                                if (subMeta.borderTop !== newBorder[0] ||
-                                    subMeta.borderBottom !== newBorder[1] ||
-                                    subMeta.borderLeft !== newBorder[2] ||
-                                    subMeta.borderRight !== newBorder[3]) {
-                                    subMeta.borderTop = newBorder[0];
-                                    subMeta.borderBottom = newBorder[1];
-                                    subMeta.borderLeft = newBorder[2];
-                                    subMeta.borderRight = newBorder[3];
-                                    changed = true;
-                                }
-                            }
-                            // 方式 3: 如果都没有，尝试写入 individual fields
-                            else {
-                                subMeta.borderTop = newBorder[0];
-                                subMeta.borderBottom = newBorder[1];
-                                subMeta.borderLeft = newBorder[2];
-                                subMeta.borderRight = newBorder[3];
-                                changed = true;
-                            }
                         }
                     }
                 }

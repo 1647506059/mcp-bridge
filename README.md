@@ -23,7 +23,7 @@ node scripts/release-sync.js apply sync-plan.json
 
 此插件适用于 Cocos Creator 2.4.x 版本。由于使用了特定的编辑器 API，可能不兼容较新或较老的版本。
 
-当前版本 **1.7.1**。保留独立工具、分类开放范围和 editor / scene 通用 JavaScript 执行。
+当前版本 **1.7.4**。保留独立工具、分类开放范围和 editor / scene 通用 JavaScript 执行。
 使用方式、工具映射与执行边界见 [工具能力对齐说明](docs/MCP_ALIGNMENT.md)，原有适配见 [移植说明](docs/FUNPLAY_PORT.md)。
 
 ### 工具开放范围与脚本执行
@@ -40,9 +40,13 @@ node scripts/release-sync.js apply sync-plan.json
 
 Codex 工程级配置可放在 `project.json` 同级的 `.codex/config.toml`，运行此工程的 `packages/mcp-bridge/dist/mcp-proxy.js`，并显式设置 `MCP_BRIDGE_PROJECT_PATH`。重连后使用 `get_project_info({includeMcpDiagnostics:true})` 检查工程和实际加载的三侧构建。
 
+HTTP 入口核对请求的 `Host` 和浏览器的 `Origin`，允许工程监听地址及适用的本机回环别名。离线修改会解析资源路径和已存在的父目录，拒绝通过符号链接或联接指向 `assets` 之外的写入。
+
 ### 场景切换与节点 ID
 
 `open_scene` / `open_prefab` 读回目标根节点和稳定的实例身份后，返回 `rootNodeId` 和 `sceneContext`。回执的 `uuid` 指向资源，`rootNodeId` 指向当前编辑实例。正在编辑同一资源时返回 `alreadyOpen:true`。需要重开 Prefab 时先保存关闭再打开，场景可切换后返回。关开预制体或切换场景后，用浅层层级和路径重新定位节点。
+
+打开 Prefab 前先确认资源可加载。实例化时会在加载结束后再核对场景和父节点，变化时中止并返回错误。
 
 层级及 `resolve_node` / `inspect_node` / `get_scene_info` 回执携带 `editState`。支持 `expected_scene_context` 的工具应传入最近取得的 `sceneContext`；场景进程在执行前校验，变化时返回 `SCENE_CONTEXT_CHANGED` 并拒绝执行。凭证可选以兼容旧调用方；不传时仍由调用方负责重新定位。
 
@@ -451,7 +455,7 @@ Cocos Creator 2.x 的预制体（Prefab）物理文件是平铺的 JSON 对象�
 为了规避新建时产生的多层套娃结构，写入骨架后分发器会自动 `shift()` 剔除首个用于创建根节点的冗余 `add_node` 操作，直接使后续组件和属性操作无缝定位到骨架自带的根节点上。
 
 ### 5. 非阻塞异步重载机制（防 Watcher 死锁）
-离线预制体落盘时，物理文件落盘在 1~3 毫秒内即可完成。为杜绝 Cocos 编辑器文件 Watcher 与主线程争抢文件锁产生的微秒级竞态死锁，主进程在物理写入成功后会立即回调响应释放队列，而对 `Editor.assetdb.refresh` 则采用 `setTimeout` 延迟 200 毫秒异步唤醒刷新。这彻底规避了 MCP 队列因锁阻塞导致 60 秒超时和编辑器“检查文件更新”转圈卡死的故障。
+连接编辑器时，离线修改先原子写入，再等待指定文件的 AssetDB 刷新回执。落盘后刷新失败时，响应携带 `written:true` 和 `retrySafe:false`，应先读回文件与数据库状态。
 
 ### 6. 自定义脚本 UUID 自动压缩
 Cocos Creator 序列化自定义脚本组件时，物理预制体的 `__type__` 字段需要填入 23 位的压缩版 UUID（通过 r=5 算法转换，如 `1f9d8d0d-d79c-45ff-8ed7-e0f1e651fe26` 压缩为 `1f9d80N15xF/47X4PHmUf4m`）。

@@ -71,6 +71,8 @@ export class CommandQueue {
 		const done = () => {
 			if (completed) return;
 			if (CommandQueue.pendingSceneCalls > 0) {
+				// 调用方已经收到结果；保留后台锁，但不再用60秒定时器覆盖已有错误。
+				clearTimeout(timeoutId);
 				CommandQueue.deferredDone = done;
 				resolve();
 				return;

@@ -59,7 +59,7 @@ test('已有资源验证失败、提交失败均保留原字节，临时文件�
 
 test('在线入口失败不提前落盘、不刷新，纯离线入口保留同一事务语义', t => {
   const dir = fixture(t), file = path.join(dir, 'new.prefab'); let reply, refreshed = 0;
-  const { ToolDispatcher } = loadSource('tools/ToolDispatcher.ts', { Editor: { assetdb: { urlToFspath: () => file, refresh() { refreshed++; } } } }, {
+  const { ToolDispatcher } = loadSource('tools/ToolDispatcher.ts', { Editor: { assetdb: { urlToFspath: url => url === 'db://assets' ? dir : file, refresh() { refreshed++; } } } }, {
     '../core/Logger': { Logger: { error() {}, warn() {}, info() {} } },
     '../core/CommandQueue': { CommandQueue: { getBlockedReason: () => '' } },
     '../core/McpWrappers': {}, './EditorSceneTools': {},

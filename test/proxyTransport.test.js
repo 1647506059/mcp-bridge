@@ -5,6 +5,32 @@ const { createInterface } = require('node:readline');
 const { setTimeout: delay } = require('node:timers/promises');
 const { test } = require('node:test');
 const http = require('node:http');
+const fs = require('node:fs');
+const os = require('node:os');
+
+test('实际dist离线代理拒绝junction越界，保留外部文件并允许工程内写入', async t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'mcp-bridge-proxy-boundary-'));
+  t.after(() => { assert.equal(path.dirname(root), os.tmpdir()); fs.rmSync(root, { recursive: true, force: true }); });
+  const project = path.join(root, 'project'), assets = path.join(project, 'assets'), external = path.join(root, 'outside');
+  fs.mkdirSync(assets, { recursive: true }); fs.mkdirSync(external);
+  const content = JSON.stringify([{ __type__: 'cc.Prefab', data: { __id__: 1 } }, { __type__: 'cc.Node', _name: 'Root', _parent: null, _children: [], _components: [] }]);
+  const externalFile = path.join(external, 'a.prefab'); fs.writeFileSync(externalFile, content);
+  const internalFile = path.join(assets, 'a.prefab'); fs.writeFileSync(internalFile, content);
+  fs.symlinkSync(external, path.join(assets, 'external'), 'junction');
+  const proxy = startProxy(t, { MCP_BRIDGE_HOST: '127.0.0.2', MCP_BRIDGE_PROJECT_PATH: project });
+  let id = 0;
+  const modify = async url => {
+    const requestId = ++id, response = proxy.wait(requestId);
+    proxy.child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: requestId, method: 'tools/call', params: {
+      name: 'modify_prefab_offline', arguments: { prefabUrl: url, operations: [{ action: 'update_property', properties: { name: 'Updated' } }] },
+    } }) + '\n');
+    return response;
+  };
+  assert.match((await modify('db://assets/external/a.prefab')).error.message, /工程外/);
+  assert.equal(fs.readFileSync(externalFile, 'utf8'), content);
+  assert.ok((await modify('db://assets/a.prefab')).result);
+  assert.equal(JSON.parse(fs.readFileSync(internalFile))[1]._name, 'Updated');
+});
 
 function startProxy(t, env = {}) {
   const child = spawn(process.execPath, [path.join(__dirname, '../dist/mcp-proxy.js')], { stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env, MCP_BRIDGE_PROJECT_PATH: path.resolve(__dirname, '..'), ...env } });

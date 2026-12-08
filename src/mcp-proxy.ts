@@ -15,6 +15,7 @@ import { BUILD_INFO, getRuntimeInfo, composeDiagnostics } from "./core/BuildInfo
 import { requestJson, FORWARD_TIMEOUT_MS } from "./utils/HttpTransport";
 import { getToolsList } from "./tools/ToolRegistry";
 import { configuredTools } from "./tools/ToolPresetStore";
+import { assertInsideDirectory } from "./utils/ProjectPath";
 import {
 	collectScanPorts,
 	readLastPortFromSettings,
@@ -177,7 +178,7 @@ function resolveDbUrl(url: string): string {
 	if (!relative || relative === ".." || relative.startsWith(".." + pathModule.sep) || pathModule.isAbsolute(relative)) {
 		throw new Error("离线编辑路径必须位于绑定工程的 assets 内");
 	}
-	return target;
+	return assertInsideDirectory(pathModule.join(cachedProjectPath, "assets"), target);
 }
 
 // ── 扫描存活实例 ──────────────────────────────────────────────────────────

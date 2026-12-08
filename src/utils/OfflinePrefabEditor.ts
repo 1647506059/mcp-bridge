@@ -628,21 +628,38 @@ export class OfflinePrefabEditor {
 			}
 
 			const sourceSubtreeIndices: number[] = [];
+			const collected = new Set<number>();
+			const collect = (idx: number) => {
+				if (collected.has(idx)) return;
+				collected.add(idx); sourceSubtreeIndices.push(idx);
+			};
 			const collectSubtree = (idx: number) => {
 				const n = data[idx];
-				if (!n) return;
-				sourceSubtreeIndices.push(idx);
+				if (!n || collected.has(idx)) return;
+				collect(idx);
 				for (const compRef of n._components || []) {
-					sourceSubtreeIndices.push(compRef.__id__);
+					collect(compRef.__id__);
 				}
 				if (n._prefab) {
-					sourceSubtreeIndices.push(n._prefab.__id__);
+					collect(n._prefab.__id__);
 				}
 				for (const childRef of n._children || []) {
 					collectSubtree(childRef.__id__);
 				}
 			};
 			collectSubtree(nodeIdx);
+			// ClickEvent、脚本配置对象等也属于克隆图；子树外的节点、组件和资源仍保持外部引用。
+			const collectAuxiliary = value => {
+				if (!value || typeof value !== "object") return;
+				if (Number.isInteger(value.__id__)) {
+					const idx = value.__id__, item = data[idx];
+					if (!item || collected.has(idx) || ["cc.Node", "cc.Scene", "cc.Prefab", "cc.SceneAsset", "cc.PrefabInfo"].includes(item.__type__) || item.node?.__id__ !== undefined) return;
+					collect(idx);
+					return;
+				}
+				for (const valueAtKey of Object.values(value)) collectAuxiliary(valueAtKey);
+			};
+			for (let i = 0; i < sourceSubtreeIndices.length; i++) collectAuxiliary(data[sourceSubtreeIndices[i]]);
 
 			const indexMap = new Map<number, number>();
 			const cloneStartOffset = data.length;
@@ -653,54 +670,26 @@ export class OfflinePrefabEditor {
 				data.push(JSON.parse(JSON.stringify(data[oldIdx])));
 			});
 
-			// 2. 遍历并对克隆新对象的 __id__ 索引进行重算
+			// 2. 重映射整个引用图，包含数组与内嵌对象中的引用。
+			const remap = value => {
+				if (!value || typeof value !== "object") return;
+				if (Number.isInteger(value.__id__) && indexMap.has(value.__id__)) value.__id__ = indexMap.get(value.__id__);
+				else for (const nested of Object.values(value)) remap(nested);
+			};
 			for (let i = cloneStartOffset; i < data.length; i++) {
 				const obj = data[i];
 				if (!obj) continue;
-
+				remap(obj);
 				if (obj.__type__ === "cc.Node") {
 					obj._name = (i === cloneStartOffset && op.nodeName) ? op.nodeName : obj._name;
 					if (i === cloneStartOffset) {
 						obj._parent = { __id__: destParentIdx };
-					} else if (obj._parent && indexMap.has(obj._parent.__id__)) {
-						obj._parent = { __id__: indexMap.get(obj._parent.__id__) };
 					}
-
-					if (obj._prefab && indexMap.has(obj._prefab.__id__)) {
-						obj._prefab = { __id__: indexMap.get(obj._prefab.__id__) };
-					}
-
-					if (obj._children) {
-						obj._children = obj._children.map((ref: any) =>
-							indexMap.has(ref.__id__) ? { __id__: indexMap.get(ref.__id__) } : ref
-						);
-					}
-
-					if (obj._components) {
-						obj._components = obj._components.map((ref: any) =>
-							indexMap.has(ref.__id__) ? { __id__: indexMap.get(ref.__id__) } : ref
-						);
-					}
+					obj._id = "";
 				} else if (obj.__type__ === "cc.PrefabInfo") {
-					if (obj.root && indexMap.has(obj.root.__id__)) {
-						obj.root = { __id__: indexMap.get(obj.root.__id__) };
-					}
+					if (obj.asset?.__id__ === 0 && data[0].__type__ === "cc.Prefab") obj.root = { __id__: data[0].data.__id__ };
 					obj.fileId = this.generateFileId(); // 为克隆新节点生成唯一的 fileId
-				} else {
-					// 组件
-					if (obj.node && indexMap.has(obj.node.__id__)) {
-						obj.node = { __id__: indexMap.get(obj.node.__id__) };
-					}
-					// 遍历检查组件内部可能关联的其它节点/组件
-					for (const [key, val] of Object.entries(obj)) {
-						if (val && typeof val === "object" && (val as any).__id__ !== undefined) {
-							const oldTarget = (val as any).__id__;
-							if (indexMap.has(oldTarget)) {
-								obj[key] = { __id__: indexMap.get(oldTarget) };
-							}
-						}
-					}
-				}
+				} else if (obj.node?.__id__ !== undefined) obj._id = "";
 			}
 
 			// 3. 将克隆出来的根节点关联到目标父节点下面
@@ -766,13 +755,12 @@ export class OfflinePrefabEditor {
 			);
 
 			const ref = op.referenceValue;
+			const finalKey = resolvedProp === "spriteFrame" && propTarget.__type__ === "cc.Sprite" ? "_spriteFrame" : resolvedProp;
+			if (["__proto__", "prototype", "constructor"].includes(finalKey)) throw new Error("引用属性名称无效");
+			let reference;
 			if (ref.uuid) {
-				// 绑定外部资源（自动同步 _N$ 私有序列化字段）
-				propTarget[resolvedProp] = { __uuid__: ref.uuid };
-				if (!resolvedProp.startsWith('_N$') && !resolvedProp.startsWith('_')) {
-					propTarget['_N$' + resolvedProp] = { __uuid__: ref.uuid };
-				}
-			} else if (ref.path) {
+				reference = { __uuid__: ref.uuid };
+			} else if (typeof ref.path === "string") {
 				// 绑定内部对象（节点或组件）
 				const refNodeIdx = this.findNodeByPath(data, ref.path);
 				if (ref.componentType) {
@@ -789,11 +777,14 @@ export class OfflinePrefabEditor {
 					if (refCompIdx === -1) {
 						throw new Error(`连线失败：引用的目标节点下未包含组件 "${ref.componentType}"`);
 					}
-					propTarget[resolvedProp] = { __id__: refCompIdx };
+					reference = { __id__: refCompIdx };
 				} else {
-					propTarget[resolvedProp] = { __id__: refNodeIdx };
+					reference = { __id__: refNodeIdx };
 				}
-			}
+			} else throw new Error("引用目标需要 uuid 或内部节点 path");
+			propTarget[finalKey] = reference;
+			const mirror = "_N$" + finalKey;
+			if (!finalKey.startsWith("_") && (ref.uuid || Object.prototype.hasOwnProperty.call(propTarget, mirror))) propTarget[mirror] = reference;
 		}
 	}
 

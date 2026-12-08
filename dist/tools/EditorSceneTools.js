@@ -19,6 +19,21 @@ class EditorSceneTools {
             callback(`找不到路径为 ${url} 的资源`);
             return;
         }
+        if (prefab) {
+            // Creator 无法结束预制体加载失败后的原生打开队列，先确认资源可加载。
+            CommandQueue_1.CommandQueue.callSceneScriptWithTimeout("mcp-bridge", "prepare-prefab-open", { uuid }, err => {
+                if (err) {
+                    onSettled();
+                    callback(err);
+                    return;
+                }
+                EditorSceneTools.openResolved(url, uuid, prefab, callback, onSettled);
+            });
+            return;
+        }
+        EditorSceneTools.openResolved(url, uuid, prefab, callback, onSettled);
+    }
+    static openResolved(url, uuid, prefab, callback, onSettled) {
         const complete = CommandQueue_1.CommandQueue.trackEditorOperation();
         let previousContext;
         let observedContext;

@@ -108,7 +108,7 @@ const sceneTools = {
             const method = Object.prototype.hasOwnProperty.call(SCENE_BATCH_METHODS, tool) && SCENE_BATCH_METHODS[tool];
             if (!method) return done("该工具不支持场景批处理");
             if (args.expected_scene_context !== undefined) params = { ...params, expected_scene_context: args.expected_scene_context };
-            if (tool === "create_node") params = { ...params, defaultSpriteUuid: args.defaultSpriteUuid };
+            if (tool === "create_node") params = { ...params, defaultSpriteUuid: params.spriteFrameUuid || args.defaultSpriteUuid };
             const pending = sceneTools[method]({ reply: done, mcpBatchNotifications: notifications }, params);
             if (pending?.catch) pending.catch(done);
         }, finish, { deadlineAt });
@@ -141,9 +141,19 @@ const sceneTools = {
         if (!node) return event.reply(new Error(`找不到节点: ${args.id}`));
         event.reply(null, { uuid: node.uuid, name: node.name });
     },
+    "prepare-prefab-open": function (event, args) {
+        try {
+            cc.assetManager.loadAny(args.uuid, (err, asset) => {
+                if (err) return event.reply(new Error(`预制体加载失败 (${args.uuid}): ${err.message || err}`));
+                if (!(asset instanceof cc.Prefab)) return event.reply(new Error(`资源不是预制体: ${args.uuid}`));
+                event.reply(null, { uuid: args.uuid });
+            });
+        } catch (err) { event.reply(new Error(err.message || err)); }
+    },
     "get-edit-state": function (event) {
         try {
-            event.reply(null, sceneContext.read(cc, Editor));
+            const state = sceneContext.read(cc, Editor);
+            event.reply(null, { ...state, sceneInstanceId: state.sceneContext });
         } catch (e) { event.reply(new Error("读取编辑模式失败: " + e.message)); }
     },
     /**
@@ -1008,56 +1018,36 @@ const sceneTools = {
         return properties;
     },
 
-    "instantiate-prefab": function (event, args) {
+    "instantiate-prefab": async function (event, args) {
         const { prefabUuid, parentId } = args;
         const scene = cc.director.getScene();
-
-        if (!scene) {
-            if (event.reply) event.reply(new Error("场景尚未准备好或正在加载。"));
+        let instance = null;
+        try {
+            if (!scene) throw new Error("场景尚未准备好或正在加载");
+            if (!prefabUuid) throw new Error("必须提供预制体 UUID");
+            const parent = parentId ? findNode(parentId) : scene;
+            const validParent = () => {
+                if (!parent || !cc.isValid(parent)) return false;
+                let root = parent; while (root.parent) root = root.parent;
+                return root === scene;
+            };
+            if (!validParent()) throw new Error("父节点不存在或不属于当前场景");
+            const prefab = await loadSceneAsset(prefabUuid);
+            if (!(prefab instanceof cc.Prefab)) throw new Error("资源不是预制体");
+            if (cc.director.getScene() !== scene || !validParent()) throw new Error("资源加载期间场景或父节点已变化，未创建实例");
+            instance = cc.instantiate(prefab);
+            if (!(instance instanceof cc.Node)) throw new Error("实例化预制体未返回节点");
+            instance.parent = parent;
+            notifySceneChanged(event);
+            const created = instance;
+            setTimeout(() => Editor.Ipc.sendToAll("scene:node-created", { uuid: created.uuid, parentUuid: parent.uuid }), 10);
+        } catch (err) {
+            try { if (instance instanceof cc.Node) { instance.removeFromParent(false); instance.destroy(); } }
+            catch (cleanupError) { Editor.error("实例化失败后的节点清理失败: " + cleanupError); }
+            if (event.reply) event.reply(new Error("实例化预制体失败: " + (err.message || err)));
             return;
         }
-
-        if (!prefabUuid) {
-            if (event.reply) event.reply(new Error("必须提供预制体 UUID。"));
-            return;
-        }
-
-        // 使用 cc.assetManager.loadAny 通过 UUID 加载 (Cocos 2.4+)
-        // 如果是旧版，可能需要 cc.loader.load({uuid: ...})，但在 2.4 环境下 assetManager 更推荐
-        cc.assetManager.loadAny(prefabUuid, (err, prefab) => {
-            if (err) {
-                if (event.reply) event.reply(new Error(`加载预制体失败: ${err.message}`));
-                return;
-            }
-
-            // 实例化预制体
-            const instance = cc.instantiate(prefab);
-            if (!instance) {
-                if (event.reply) event.reply(new Error("实例化预制体失败"));
-                return;
-            }
-
-            // 设置父节点
-            let parent = parentId ? findNode(parentId) : scene;
-            if (parent) {
-                instance.parent = parent;
-
-                // 通知场景变脏
-                Editor.Ipc.sendToMain("scene:dirty");
-
-                // 通知 UI 刷新
-                setTimeout(() => {
-                    Editor.Ipc.sendToAll("scene:node-created", {
-                        uuid: instance.uuid,
-                        parentUuid: parent.uuid,
-                    });
-                }, 10);
-
-                if (event.reply) event.reply(null, `预制体实例化成功，UUID: ${instance.uuid}`);
-            } else {
-                if (event.reply) event.reply(new Error("找不到父节点"));
-            }
-        });
+        if (event.reply) event.reply(null, `预制体实例化成功，UUID: ${instance.uuid}`);
     },
 
     /**

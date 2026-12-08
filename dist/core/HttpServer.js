@@ -131,8 +131,34 @@ class HttpServer {
      * 拦截并校验请求体大小，然后传递给业务 Router
      */
     static handleRawRequest(req, res, handler) {
+        var _a, _b, _c, _d;
         res.setHeader("Content-Type", "application/json; charset=utf-8");
-        res.setHeader("Access-Control-Allow-Origin", "*");
+        const authority = host => (host.includes(":") ? "[" + host + "]" : host).toLowerCase() + ":" + HttpServer.config.port;
+        const local = (_b = (_a = req.socket) === null || _a === void 0 ? void 0 : _a.localAddress) === null || _b === void 0 ? void 0 : _b.replace(/^::ffff:/, "");
+        const hosts = new Set([HttpServer.config.host, local].filter(Boolean).map(authority));
+        if ([HttpServer.config.host, local].some(host => ["127.0.0.1", "::1", "localhost"].includes(host))) {
+            for (const host of ["127.0.0.1", "::1", "localhost"])
+                hosts.add(authority(host));
+        }
+        const host = (_c = req.headers) === null || _c === void 0 ? void 0 : _c.host, origin = (_d = req.headers) === null || _d === void 0 ? void 0 : _d.origin;
+        if (host && !hosts.has(host.toLowerCase()) || origin !== undefined &&
+            (typeof origin !== "string" || ![...hosts].some(host => origin === "http://" + host))) {
+            res.writeHead(403);
+            res.end(JSON.stringify({ error: "HTTP_SOURCE_REJECTED：请求 Host 或 Origin 不受信任" }));
+            req.resume();
+            return;
+        }
+        if (origin) {
+            res.setHeader("Access-Control-Allow-Origin", origin);
+            res.setHeader("Vary", "Origin");
+        }
+        if (req.method === "OPTIONS") {
+            res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+            res.setHeader("Access-Control-Allow-Headers", "Content-Type, MCP-Protocol-Version");
+            res.writeHead(204);
+            res.end();
+            return;
+        }
         (0, HttpTransport_1.readUtf8Body)(req, HttpTransport_1.MAX_REQUEST_BYTES, (err, body) => {
             if (err) {
                 Logger_1.Logger.error(`[HTTP] ${err.message}`);

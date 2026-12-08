@@ -49,3 +49,11 @@ test('scene IPC 自身超时后也不能越过仍在执行的场景操作', asyn
   await Q.enqueue(done => { events.push('recovered'); done(); });
   assert.deepEqual(events, ['recovered']);
 });
+
+test('操作已返回超时错误且后台仍待确认时，不重复触发60秒超时', async () => {
+  const { Q, clock } = setup(); let complete; let duplicateTimeout = false;
+  await Q.enqueue(done => { complete = Q.trackEditorOperation(); Q.blockPending('打开资源超时'); done(); }, () => { duplicateTimeout = true; });
+  clock.tick(60000);
+  assert.equal(duplicateTimeout, false); assert.match(Q.getBlockedReason(), /打开资源超时/);
+  complete(); await Q.enqueue(done => done()); assert.equal(Q.getBlockedReason(), '');
+});
