@@ -134,6 +134,7 @@ class Logger {
             const removed = Logger.logBuffer.shift();
             Logger.bufferBytes -= Buffer.byteLength(removed.content) + 100;
         }
+        return entry;
     }
     /**
      * 获取日志文件路径
@@ -186,15 +187,14 @@ class Logger {
      */
     static log(type, message) {
         message = (0, LogPreview_1.truncateLogText)(String(message));
-        const logEntry = {
+        const logEntry = Logger.remember({
             time: Logger.formatLocalTimeWithOffset(),
             type: type,
             content: message,
-        };
-        Logger.remember(logEntry);
+        });
         if (typeof Editor !== "undefined" && Editor && Editor.Ipc) {
             try {
-                Editor.Ipc.sendToPanel("mcp-bridge", "mcp-bridge:on-log", logEntry);
+                Editor.Ipc.sendToPanel("mcp-bridge.logs", "mcp-bridge:on-log", logEntry);
             }
             catch (_e) {
                 // 面板未打开时忽略此错误
@@ -236,6 +236,12 @@ class Logger {
     static clearLogs() {
         Logger.logBuffer = [];
         Logger.bufferBytes = 0;
+        if (typeof Editor !== "undefined" && (Editor === null || Editor === void 0 ? void 0 : Editor.Ipc)) {
+            try {
+                Editor.Ipc.sendToPanel("mcp-bridge.logs", "mcp-bridge:on-logs-cleared");
+            }
+            catch (_e) { }
+        }
         Logger.info("日志已清理");
     }
 }

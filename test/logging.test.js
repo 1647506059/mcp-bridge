@@ -24,6 +24,9 @@ test('日志立即展示而文件异步合并写入，运行中轮转且flush排
   });
   for (let i = 0; i < 50; i++) Logger.info('message-' + i);
   assert.equal(panel.length, 50); assert.equal(appends, 0);
+  assert.equal(panel[0][0], 'mcp-bridge.logs');
+  assert.equal(panel[0][2].sequence, 1);
+  assert.equal(panel[49][2].sequence, 50);
   await Logger.flush(); assert.equal(appends, 1);
   const log = path.join(root, 'settings/mcp-bridge.log');
   assert.match(fs.readFileSync(log, 'utf8'), /message-49/);

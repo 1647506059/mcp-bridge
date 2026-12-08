@@ -1,5 +1,5 @@
 type MenuAction = {
-    page: "main" | "config";
+    page: "main" | "config" | "logs";
     target: string;
     invoke?: "click" | "toggle";
     waitFor?: "server" | "dashboard" | "tools" | "clients";
@@ -15,9 +15,9 @@ export const PANEL_MENU_ACTIONS: { [name: string]: MenuAction } = {
     "open-project": { page: "main", target: "btnOpenProject", invoke: "click", waitFor: "dashboard" },
     "call-history": { page: "main", target: "callHistory" },
     "clear-calls": { page: "main", target: "btnClearCalls", invoke: "click" },
-    "logs": { page: "main", target: "logConsole" },
-    "copy-logs": { page: "main", target: "btnCopy", invoke: "click", waitFor: "server" },
-    "clear-logs": { page: "main", target: "btnClear", invoke: "click" },
+    "logs": { page: "logs", target: "logConsole" },
+    "copy-logs": { page: "logs", target: "btnCopy", invoke: "click" },
+    "clear-logs": { page: "logs", target: "btnClear", invoke: "click" },
     "toolchain": { page: "config", target: "toolchainSettings", waitFor: "clients" },
     "client": { page: "config", target: "mcpClientSelect", waitFor: "clients" },
     "scan-clients": { page: "config", target: "btnRefreshMcp", invoke: "click" },
@@ -50,25 +50,29 @@ export const PANEL_MENU_ACTIONS: { [name: string]: MenuAction } = {
 export function openPanelMenu(editor: any, name: string) {
     if (!Object.prototype.hasOwnProperty.call(PANEL_MENU_ACTIONS, name)) throw new Error("未知的 MCP 菜单操作：" + name);
     // Creator 在面板 ready 后调用 run，首次打开也不会丢失菜单参数。
-    editor.Panel.open("mcp-bridge", { menuAction: name });
+    editor.Panel.open(PANEL_MENU_ACTIONS[name].page === "logs" ? "mcp-bridge.logs" : "mcp-bridge", { menuAction: name });
 }
 
 export async function runPanelMenu(panel: any, name: string) {
     if (!Object.prototype.hasOwnProperty.call(PANEL_MENU_ACTIONS, name)) throw new Error("未知的 MCP 菜单操作：" + name);
     const action = PANEL_MENU_ACTIONS[name], els = panel.menuElements;
-    panel.switchMenuTab(action.page === "config" ? els.tabConfig : els.tabMain,
-        action.page === "config" ? els.panelConfig : els.panelMain);
-    // 首次打开时，预设列表和调用记录的异步渲染会改变控件位置。
-    await (action.page === "config" ? panel.menuToolsReady : Promise.all([panel.menuServerReady, panel.menuDashboardReady]));
-    let ready = true;
-    if (action.waitFor === "clients") {
-        ready = await panel.fetchMcpClients(els);
-    } else if (action.waitFor) {
-        const pending = { server: panel.menuServerReady, dashboard: panel.menuDashboardReady, tools: panel.menuToolsReady };
-        ready = action.waitFor === "dashboard" && !!panel.dashboardData || await pending[action.waitFor];
+    if (action.page === "logs") {
+        if (!await panel.logsReady || panel.logsClosed) return;
+    } else {
+        panel.switchMenuTab(action.page === "config" ? els.tabConfig : els.tabMain,
+            action.page === "config" ? els.panelConfig : els.panelMain);
+        // 首次打开时，预设列表和调用记录的异步渲染会改变控件位置。
+        await (action.page === "config" ? panel.menuToolsReady : Promise.all([panel.menuServerReady, panel.menuDashboardReady]));
+        let ready = true;
+        if (action.waitFor === "clients") {
+            ready = await panel.fetchMcpClients(els);
+        } else if (action.waitFor) {
+            const pending = { server: panel.menuServerReady, dashboard: panel.menuDashboardReady, tools: panel.menuToolsReady };
+            ready = action.waitFor === "dashboard" && !!panel.dashboardData || await pending[action.waitFor];
+        }
+        if (panel.dashboardClosed) return;
+        if (!ready) throw new Error("面板数据读取失败，请重新读取后操作");
     }
-    if (panel.dashboardClosed) return;
-    if (!ready) throw new Error("面板数据读取失败，请重新读取后操作");
     const target = panel.shadowRoot.querySelector("#" + action.target);
     if (!target) throw new Error("找不到菜单对应的面板选项：" + action.target);
     if (target.disabled) throw new Error("当前状态下该操作不可用，请先检查面板状态");

@@ -7,10 +7,20 @@ import { SCRIPT_TOOLS } from "./ScriptExecution";
 import { projectFileReadOnly } from "./ProjectFiles";
 import { editorCapabilityReadOnly } from "./EditorCapabilities";
 
+const visualChanges = ["scene:dirty", "scene:ready", "scene:set-current-scene", "scene:enter-prefab-edit-mode", "scene:update-title",
+    "asset-db:asset-changed", "asset-db:asset-uuid-changed", "asset-db:assets-created", "asset-db:assets-deleted", "asset-db:assets-moved"];
+
 export class EditorScreenshot {
     private static generation = 0;
     private static cached: any = null;
     private static receipts = new CaptureReceipts();
+    private static onVisualChange = () => EditorScreenshot.invalidate();
+    static observeChanges(ipc) {
+        for (const event of visualChanges) ipc.on(event, this.onVisualChange);
+        return () => {
+            for (const event of visualChanges) ipc.removeListener(event, this.onVisualChange);
+        };
+    }
     static invalidate() { this.generation++; this.cached = null; this.receipts.clear(); }
     static resolveCoordinates(args) { return this.receipts.resolve(args, this.generation, Editor.Window.main.nativeWin); }
     static capture(args, callback) {
@@ -21,6 +31,7 @@ export class EditorScreenshot {
         const key = JSON.stringify([maxWidth, format, quality, args.crop, !!args.centerViewport]);
         const respond = (data, metadata, cached, time) => args.includeMetadata
             ? { dataUrl: data, ...metadata, cached, cacheAgeMs: Math.max(0, Date.now() - time) } : data;
+        if (args.centerViewport) this.invalidate();
         const generation = this.generation;
         let settled = false, restoreAttempts = 0;
         const finish = (err, data?) => {

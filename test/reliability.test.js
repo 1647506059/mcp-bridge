@@ -49,7 +49,7 @@ test('资源创建拒绝非法路径且无目录死循环，超时保留锁与�
   }, {
     '../core/Logger': { Logger: quiet }, '../core/CommandQueue': { CommandQueue: {
       trackEditorOperation() { pending++; return () => pending--; }, blockPending(reason) { blocked = reason; },
-    } }, fs: { mkdirSync() {}, writeFileSync() {}, rmdirSync() { removed++; } },
+    } }, fs: { mkdirSync() {}, writeFileSync() {}, rmSync() { removed++; } },
   });
   for (const url of ['x', 'db://assets/../x', 'db://internal/x', 'db://assets/%2e%2e/x', 'db://assets/a\\b']) A.safeCreateAsset(url, '', (...r) => replies.push(r));
   assert.equal(imports, 0); assert.equal(replies.length, 5);

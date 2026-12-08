@@ -2,6 +2,7 @@
 	<div class="tabs">
 		<button id="tabMain" class="tab-button active">概览</button>
 		<button id="tabConfig" class="tab-button">设置与连接</button>
+		<button id="btnOpenLogs" class="tab-button">独立日志窗口</button>
 	</div>
 
 	<div id="panelMain" class="tab-content active dashboard">
@@ -34,10 +35,6 @@
         <details class="log-section" open>
             <summary>最近调用 <button id="btnClearCalls" class="transparent">清空记录</button></summary>
             <div id="callHistory" class="call-history">暂无调用</div>
-        </details>
-        <details class="log-section">
-            <summary>最近日志 <span class="log-actions"><button id="btnClear" class="transparent">清空</button><button id="btnCopy" class="transparent">复制</button></span></summary>
-            <div id="logConsole" class="log-view"></div>
         </details>
     </div>
 

@@ -22,7 +22,7 @@ var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__ge
 ));
 
 // <define:__MCP_BRIDGE_BUILD__>
-var define_MCP_BRIDGE_BUILD_default = { version: "1.7.0", buildId: "cace32e492364744e663a268d6cb42f5f96540a2b83df1f3afa16c149bcc9152", builtAt: "2026-11-05T09:16:27.063Z" };
+var define_MCP_BRIDGE_BUILD_default = { version: "1.7.1", buildId: "a34a1770f25e86a1b9cbba33dec170cdf6fc4c49a24feb9fc751a8bf6aae0681", builtAt: "2026-12-08T02:48:57.248Z" };
 
 // src/tools/SceneQuery.ts
 var import_crypto = require("crypto");
@@ -546,6 +546,7 @@ alias(
   ["paths"],
   { paths: { type: "array", minItems: 1, maxItems: 500, items: { type: "string" }, description: "db://assets/ \u4E0B\u7684\u8D44\u6E90 URL\uFF0C\u4E0D\u5141\u8BB8\u8D44\u6E90\u6839\u76EE\u5F55\uFF1B\u4E0D\u8981\u518D\u4F20\u5355\u4E2A path" } }
 );
+aliases.find((item) => item.name === "move_asset").description = "\u79FB\u52A8\u8D44\u6E90\u5E76\u4FDD\u6301 UUID\uFF1B\u5148\u9884\u68C0\u76EE\u6807\u51B2\u7A81\uFF0C\u7B49\u5F85\u6682\u505C\u76D1\u542C\uFF0C\u53EA\u5BFC\u5165\u7F3A\u5931\u7236\u76EE\u5F55\uFF0C\u786E\u8BA4\u6E90/\u76EE\u6807/meta \u4E0E\u6570\u636E\u5E93\u4E00\u81F4\u5E76\u6062\u590D\u539F\u76D1\u542C\u3002ASSET_DESTINATION_EXISTS \u987B\u5148\u5904\u7406\u51B2\u7A81\uFF0C\u8D85\u65F6\u7981\u6B62\u76F4\u63A5\u91CD\u8BD5\u3002";
 function toolAlias(name) {
   const item = aliases.find((item2) => item2.name === name);
   if (!item) return null;
@@ -577,12 +578,12 @@ function granularTools(base) {
     };
   });
 }
-var READ_ONLY = /* @__PURE__ */ new Set(["get_selected_node", "get_scene_hierarchy", "find_gameobjects", "read_console", "validate_script", "run_script_diagnostics", "check_asset_ready", "validate_prefab", "search_project", "get_sha", "resolve_capture_coordinates", "inspect_asset_dependencies", "find_references", "get_project_info", "inspect_builder_targets", "get_active_instances"]);
+var READ_ONLY = /* @__PURE__ */ new Set(["get_selected_node", "get_scene_hierarchy", "find_gameobjects", "read_console", "validate_script", "run_script_diagnostics", "check_asset_ready", "validate_prefab", "search_project", "get_sha", "resolve_capture_coordinates", "inspect_asset_dependencies", "inspect_ui_assets", "find_references", "get_project_info", "inspect_builder_targets", "get_active_instances"]);
 var CATEGORY_NAMES = {
   project: ["get_project_info", "get_active_instances", "set_active_instance", "get_tool_catalog", "get_editor_state"],
   scene: ["get_selected_node", "get_scene_hierarchy", "find_gameobjects", "find_references", "set_node_name", "update_node_transform", "create_node", "create_scene", "open_scene", "save_scene", "scene_management"],
   prefabs: ["create_prefab", "open_prefab", "save_prefab", "close_prefab", "prefab_management", "modify_prefab_offline", "modify_scene_offline"],
-  diagnostics: ["validate_prefab", "validate_script", "run_script_diagnostics", "inspect_asset_dependencies", "inspect_builder_targets"],
+  diagnostics: ["validate_prefab", "validate_script", "run_script_diagnostics", "inspect_asset_dependencies", "inspect_builder_targets", "inspect_ui_assets"],
   assets: ["manage_asset", "check_asset_ready"],
   files: ["manage_script", "apply_text_edits", "get_sha", "search_project"],
   screenshots: ["capture_editor_screenshot", "resolve_capture_coordinates"],
@@ -620,7 +621,7 @@ function scriptToolDefinitions() {
     name,
     category: "execution",
     profile: name === "execute_javascript" ? "core" : "full",
-    description: "\u6267\u884C\u901A\u7528 JavaScript\uFF1B\u652F\u6301 return\u3001await\u3001run(env)\u3001module.exports \u51FD\u6570\u3002editor \u53EF\u8BBF\u95EE Editor/require/fs/path\uFF0Cscene \u53EF\u8BBF\u95EE cc/scene/director\u3002\u62E5\u6709\u7F16\u8F91\u5668\u8FDB\u7A0B\u6743\u9650\uFF0C\u975E\u5B89\u5168\u6C99\u7BB1\uFF1B\u8D85\u65F6\u4E0D\u4EE3\u8868\u53D6\u6D88\u526F\u4F5C\u7528\u3002",
+    description: "\u6267\u884C\u901A\u7528 JavaScript\uFF1B\u652F\u6301 return\u3001await\u3001run(env)\u3001module.exports \u51FD\u6570\u3002editor \u53EF\u8BBF\u95EE Editor/require/fs/path\uFF0Cscene \u53EF\u8BBF\u95EE cc/scene/director\uFF1B\u4E3B\u8FDB\u7A0B AssetDB \u67E5\u8BE2\u987B\u5728 editor \u6267\u884C\uFF0C2.4 \u6309 URL \u4F7F\u7528 Editor.assetdb.assetInfo(url)\uFF0C\u6309 UUID \u4F7F\u7528 assetInfoByUuid(uuid)\uFF0C\u4E0D\u5B58\u5728 assetInfoByUrl\uFF0CqueryInfoByUrl/Uuid \u4E0D\u4FDD\u8BC1\u53EF\u7528\u3002\u8C03\u7528\u524D\u7528 typeof \u6838\u5BF9 API\uFF1Bprocess/global \u672A\u76F4\u63A5\u6CE8\u5165\uFF0Ceditor \u9700\u7528 require('process')\u3002\u62E5\u6709\u7F16\u8F91\u5668\u8FDB\u7A0B\u6743\u9650\uFF0C\u975E\u5B89\u5168\u6C99\u7BB1\uFF1B\u8D85\u65F6\u4E0D\u4EE3\u8868\u53D6\u6D88\u526F\u4F5C\u7528\u3002",
     inputSchema: { type: "object", properties: {
       code: { type: "string", description: "JavaScript \u6E90\u7801\uFF0C\u6700\u591A 256KiB\u3002" },
       ...name === "execute_javascript" ? { context: { type: "string", enum: ["editor", "scene"] } } : {},
@@ -635,6 +636,13 @@ function validateJavascript(args) {
   if (args.safety_checks !== false && /\b(?:require\s*\(\s*['"](?:node:)?child_process['"]|process\s*\.\s*(?:exit|kill)\s*\(|fs\s*\.\s*(?:promises\s*\.\s*)?(?:rm|rmdir|unlink|truncate)(?:Sync)?\s*\()/.test(args.code)) {
     throw new Error("\u811A\u672C\u9759\u6001\u68C0\u67E5\u62D2\u7EDD\u5220\u9664\u6587\u4EF6\u3001\u9000\u51FA\u8FDB\u7A0B\u6216\u542F\u52A8\u5B50\u8FDB\u7A0B\uFF1B\u786E\u8BA4\u811A\u672C\u5185\u5BB9\u540E\u53EF\u4F20 safety_checks:false\u3002\u6B64\u68C0\u67E5\u4E0D\u662F\u5B89\u5168\u6C99\u7BB1");
   }
+}
+function scriptErrorMessage(error, context) {
+  let message = String((error == null ? void 0 : error.message) || error);
+  if (context === "editor" && /Editor\.assetdb\.(?:assetInfoByUrl|queryInfoByUrl|queryInfoByUuid) is not a function/.test(message)) {
+    message += "\uFF1BCreator 2.4 \u4E3B\u8FDB\u7A0B\u6309 URL \u67E5\u8BE2\u4F7F\u7528 Editor.assetdb.assetInfo(url)\uFF0C\u6309 UUID \u4F7F\u7528 Editor.assetdb.assetInfoByUuid(uuid)\u3002\u8C03\u7528\u524D\u8BF7\u7528 typeof \u6838\u5BF9\u65B9\u6CD5\uFF0C\u4E0D\u8981\u6839\u636E\u540D\u79F0\u731C\u6D4B API\u3002";
+  }
+  return message.slice(0, 4e3);
 }
 function startJavascript(args, environment) {
   var _a;
@@ -672,7 +680,7 @@ return module.exports == null ? null : (typeof module.exports !== "object" || Ob
   const completion = Promise.resolve(result).then((value) => {
     const safe = boundedValue(value === void 0 ? null : value, 1024 * 1024, 12);
     return { kind: SCRIPT_PACKET, data: safe.value, truncated: safe.truncated, execution: execution() };
-  }, (error) => ({ kind: SCRIPT_PACKET, data: null, error: { message: String((error == null ? void 0 : error.message) || error).slice(0, 4e3) }, execution: execution() })).then((packet) => {
+  }, (error) => ({ kind: SCRIPT_PACKET, data: null, error: { message: scriptErrorMessage(error, environment.context) }, execution: execution() })).then((packet) => {
     active = false;
     return packet;
   });
@@ -708,6 +716,11 @@ function sceneCapabilityDefinitions() {
     inputSchema: { type: "object", properties: { ...selector, ...extra }, required }
   }));
 }
+function isSceneCapability(name) {
+  return specs.some((item) => item[0] === name);
+}
+var NodeResolutionError = class extends Error {
+};
 function sceneNodes(scene) {
   const nodes = [], stack = [{ node: scene, depth: 0 }];
   while (stack.length) {
@@ -719,13 +732,14 @@ function sceneNodes(scene) {
   return nodes;
 }
 function resolveSceneNode(args, scene, engine, byId) {
-  const id = args.nodeId || args.uuid || args.id;
-  if (id) {
+  var _a, _b;
+  const id = (_b = (_a = args.nodeId) != null ? _a : args.uuid) != null ? _b : args.id;
+  if (id !== void 0) {
     const node = byId(id);
-    if (!node || !(node instanceof engine.Node)) throw new Error("\u627E\u4E0D\u5230\u573A\u666F\u8282\u70B9: " + id);
+    if (!node || !(node instanceof engine.Node)) throw new NodeResolutionError("NODE_NOT_FOUND: \u627E\u4E0D\u5230\u573A\u666F\u8282\u70B9: " + id);
     let root = node;
     while (root.parent) root = root.parent;
-    if (root !== scene) throw new Error("\u8282\u70B9\u4E0D\u5C5E\u4E8E\u5F53\u524D\u7F16\u8F91\u573A\u666F");
+    if (root !== scene) throw new NodeResolutionError("NODE_NOT_FOUND: \u8282\u70B9\u4E0D\u5C5E\u4E8E\u5F53\u524D\u7F16\u8F91\u573A\u666F");
     return node;
   }
   if (args.path) {
@@ -872,6 +886,10 @@ function editorCapabilityDefinitions() {
 }
 
 // src/tools/ToolRegistry.ts
+function uiAssetInsets() {
+  const required = ["top", "bottom", "left", "right"];
+  return { type: "object", properties: Object.fromEntries(required.map((side) => [side, { type: "integer", minimum: 0 }])), required };
+}
 var getToolsList = () => {
   const globalPrecautions = "\u3010AI \u5B89\u5168\u5B88\u5219\u3011: 1. \u6267\u884C\u4EFB\u4F55\u5199\u64CD\u4F5C\u524D\u5FC5\u987B\u5148\u901A\u8FC7 get_scene_hierarchy \u6216 manage_components(get) \u9A8C\u8BC1\u4E3B\u4F53\u5B58\u5728\u3002 2. \u4E25\u7981\u57FA\u4E8E\u5047\u8BBE\u76F2\u76EE\u731C\u6D4B\u5C5E\u6027\u540D\u3002 3. \u8D44\u6E90\u5C5E\u6027\uFF08\u5982 cc.Prefab\uFF09\u5FC5\u987B\u901A\u8FC7 UUID \u8FDB\u884C\u8D4B\u503C\u3002 4. \u4E25\u7981\u9891\u7E41\u5237\u65B0\u5168\u5C40\u8D44\u6E90 (refresh_editor)\uFF0C\u5FC5\u987B\u901A\u8FC7 properties.path \u6307\u5B9A\u5177\u4F53\u4FEE\u6539\u7684\u6587\u4EF6\u6216\u76EE\u5F55\u4EE5\u9632\u6B62\u7F16\u8F91\u5668\u957F\u671F\u5361\u6B7B\u3002";
   const base = [
@@ -925,7 +943,7 @@ var getToolsList = () => {
     },
     {
       name: "get_scene_hierarchy",
-      description: `\u83B7\u53D6\u5F53\u524D\u573A\u666F\u7684\u8282\u70B9\u6811\u7ED3\u6784\uFF08\u5305\u542B UUID\u3001\u540D\u79F0\u3001\u5B50\u8282\u70B9\u6570\uFF09\u3002\u82E5\u8981\u67E5\u8BE2\u8282\u70B9\u7EC4\u4EF6\u8BE6\u60C5\u7B49\uFF0C\u8BF7\u4F7F\u7528 manage_components\u3002`,
+      description: `\u83B7\u53D6\u5F53\u524D\u573A\u666F\u7684\u8282\u70B9\u6811\u7ED3\u6784\uFF08\u5305\u542B UUID\u3001\u540D\u79F0\u3001\u5B50\u8282\u70B9\u6570\u548C editState.sceneContext\uFF09\u3002\u6253\u5F00/\u5173\u95ED\u9884\u5236\u4F53\u6216\u5207\u6362\u573A\u666F\u540E\u5FC5\u987B\u4E22\u5F03\u65E7\u8282\u70B9 ID\uFF0C\u5148\u4E0D\u5E26 nodeId \u91CD\u65B0\u67E5\u8BE2\u3002\u67E5\u8BE2\u5931\u8D25\u987B\u505C\u6B62\u540E\u7EED\u4F9D\u8D56\u8C03\u7528\u3002`,
       inputSchema: {
         type: "object",
         properties: {
@@ -993,7 +1011,7 @@ var getToolsList = () => {
     },
     {
       name: "open_scene",
-      description: `\u6253\u5F00\u573A\u666F\u6587\u4EF6\u3002\u6CE8\u610F\uFF1A\u8FD9\u662F\u4E00\u4E2A\u5F02\u6B65\u4E14\u8017\u65F6\u7684\u64CD\u4F5C\uFF0C\u6253\u5F00\u540E\u8BF7\u7B49\u5F85\u51E0\u79D2\u3002\u91CD\u8981\uFF1A\u5982\u679C\u662F\u65B0\u521B\u5EFA\u6216\u7A7A\u7684\u573A\u666F\uFF0C\u8BF7\u52A1\u5FC5\u5148\u521B\u5EFA\u5E76\u521D\u59CB\u5316\u57FA\u7840\u8282\u70B9\uFF08Canvas/Camera\uFF09\u3002`,
+      description: `\u6253\u5F00\u573A\u666F\u5E76\u7B49\u5F85\u76EE\u6807\u6839\u8282\u70B9\u5C31\u7EEA\u3002\u76EE\u6807\u5DF2\u7ECF\u6253\u5F00\u65F6\u8FD4\u56DE alreadyOpen:true\uFF0C\u7EE7\u7EED\u4F7F\u7528\u5F53\u524D\u5B9E\u4F8B\uFF1B\u9700\u91CD\u5F00\u65F6\u5148\u5207\u6362\u5230\u53E6\u4E00\u573A\u666F\u3002\u5207\u6362\u65F6\u4E22\u5F03\u65E7\u8282\u70B9 ID\uFF0C\u4ECE\u56DE\u6267\u7684 sceneContext \u548C\u5F53\u524D\u5C42\u7EA7\u91CD\u65B0\u5B9A\u4F4D\u3002uuid \u662F\u8D44\u6E90 UUID\u3002`,
       inputSchema: {
         type: "object",
         properties: {
@@ -1007,7 +1025,7 @@ var getToolsList = () => {
     },
     {
       name: "open_prefab",
-      description: `\u5728\u7F16\u8F91\u5668\u4E2D\u6253\u5F00\u9884\u5236\u4F53\u6587\u4EF6\u8FDB\u5165\u7F16\u8F91\u6A21\u5F0F\u3002\u6CE8\u610F\uFF1A\u8FD9\u662F\u4E00\u4E2A\u5F02\u6B65\u64CD\u4F5C\uFF0C\u6253\u5F00\u540E\u8BF7\u7B49\u5F85\u51E0\u79D2\u3002`,
+      description: `\u6253\u5F00\u9884\u5236\u4F53\u5E76\u7B49\u5F85\u76EE\u6807\u6839\u8282\u70B9\u5C31\u7EEA\u3002\u76EE\u6807\u5DF2\u7ECF\u6253\u5F00\u65F6\u8FD4\u56DE alreadyOpen:true\uFF1B\u9700\u91CD\u5F00\u65F6\u5148\u4FDD\u5B58\u5E76 close_prefab\uFF0C\u518D open_prefab\u3002\u5173\u5F00\u540E\u4E22\u5F03\u65E7\u8282\u70B9 ID\uFF0C\u6309\u65B0\u7684 sceneContext \u4E0E\u5C42\u7EA7\u91CD\u65B0\u5B9A\u4F4D\u3002uuid \u662F\u8D44\u6E90 UUID\uFF0CrootNodeId \u662F\u5F53\u524D\u5B9E\u4F8B\u8282\u70B9 ID\u3002`,
       inputSchema: {
         type: "object",
         properties: {
@@ -1530,11 +1548,25 @@ var getToolsList = () => {
     },
     {
       name: "inspect_asset_dependencies",
-      description: "\u53EA\u8BFB\u68C0\u67E5\u5F53\u524D assets \u4E2D prefab/fire/anim/mtl/json \u7684\u5E8F\u5217\u5316 __uuid__ \u4F9D\u8D56\uFF0C\u8FD4\u56DE\u5F15\u7528\u4F4D\u7F6E\u3001UUID\u3001AssetDB URL \u548C\u7F3A\u5931\u9879\uFF1Bcomplete:false \u4E0D\u80FD\u4F5C\u4E3A\u6821\u9A8C\u901A\u8FC7\uFF0C\u4E0D\u9A8C\u8BC1\u8FD0\u884C\u65F6\u52A8\u6001\u52A0\u8F7D\u6216\u8D44\u6E90\u5206\u5305\u89C4\u5219\u3002",
+      description: "\u53EA\u8BFB\u68C0\u67E5 prefab/fire/anim/mtl/json \u7684\u5E8F\u5217\u5316 UUID \u4F9D\u8D56\u3002\u6309 nextOffset \u548C sourceSha256 \u7EED\u9875\uFF0CmissingCount \u662F\u672C\u9875\u6570\u91CF\u3002\u6BCF\u4E2A UUID \u6700\u591A\u8FD4\u56DE 10 \u4E2A\u4F4D\u7F6E\uFF0C\u5E76\u6807\u8BB0\u603B\u4F4D\u7F6E\u6570\u53CA\u622A\u65AD\u3002complete:false \u65F6\u987B\u6838\u5BF9\u5168\u90E8\u9875\u3002",
       inputSchema: { type: "object", properties: {
         target: { type: "string", description: "\u8D44\u6E90 UUID \u6216 db://assets/ \u6587\u4EF6 URL" },
-        limit: { type: "integer", minimum: 1, maximum: 2e3, description: "\u68C0\u67E5\u4E0D\u540C\u4F9D\u8D56\u7684\u4E0A\u9650\uFF0C\u9ED8\u8BA4500" }
+        limit: { type: "integer", minimum: 1, maximum: 2e3, description: "\u6BCF\u9875\u4E0D\u540C UUID \u6570\uFF0C\u9ED8\u8BA4 500" },
+        offset: { type: "integer", minimum: 0, maximum: 1e5 },
+        sourceSha256: { type: "string", description: "\u7EED\u9875\u65F6\u4F20\u524D\u4E00\u9875\u7684\u6E90\u6587\u4EF6 SHA-256\uFF0C\u68C0\u6D4B\u5206\u9875\u671F\u95F4\u7684\u53D8\u66F4" }
       }, required: ["target"] }
+    },
+    {
+      name: "inspect_ui_assets",
+      description: "\u53EA\u8BFB\u9884\u68C0 Creator 2.4 \u72EC\u7ACB PNG \u5207\u56FE\uFF0C\u9010\u9879\u8FD4\u56DE SpriteFrame \u5BFC\u5165\u8EAB\u4EFD\u3001\u88C1\u5207\u548C\u4E5D\u5BAB\u683C\u5143\u6570\u636E\u3001\u6309\u5BFC\u5165\u9608\u503C\u5B9E\u6D4B\u7684 PNG \u900F\u660E\u7559\u8FB9\u53CA\u95EE\u9898\u3002\u53EA\u63A5\u53D7\u5F53\u524D assets \u4E0B\u7684\u6E90 PNG\u3002",
+      inputSchema: { type: "object", properties: {
+        entries: { type: "array", minItems: 1, maxItems: 50, items: { type: "object", properties: {
+          path: { type: "string", description: "\u6E90 PNG \u7684 db://assets/ URL" },
+          frameUuid: { type: "string", description: "\u671F\u671B\u7684 SpriteFrame \u5B50\u8D44\u6E90 UUID\uFF1B\u5F53\u6E90\u56FE\u6709\u591A\u4E2A\u5E27\u65F6\u5FC5\u586B" },
+          border: uiAssetInsets(),
+          padding: uiAssetInsets()
+        }, required: ["path"] } }
+      }, required: ["entries"] }
     },
     {
       name: "find_references",
@@ -1660,9 +1692,29 @@ var getToolsList = () => {
       }
     }
   ];
+  const guarded = /* @__PURE__ */ new Set([
+    "get_scene_hierarchy",
+    "manage_components",
+    "update_node_transform",
+    "create_node",
+    "create_prefab",
+    "prefab_management",
+    "button_events",
+    "manage_animation",
+    "save_scene",
+    "save_prefab",
+    "close_prefab",
+    "batch_execute"
+  ]);
   return [...base, ...granularTools(base), ...scriptToolDefinitions(), ...sceneCapabilityDefinitions(), ...projectFileDefinitions(), ...editorCapabilityDefinitions()].map((tool) => capabilityMetadata({ ...tool, inputSchema: {
     ...tool.inputSchema,
-    properties: { ...tool.inputSchema.properties, expected_context: { type: "string", description: "\u72EC\u7ACB\u6838\u5BF9\u9879\u76EE\u540E\u53D6\u5F97\u7684\u5B9E\u4F8B\u51ED\u8BC1\uFF1B\u7F16\u8F91\u5668\u91CD\u8F7D\u540E\u987B\u91CD\u65B0\u7ED1\u5B9A" } }
+    properties: {
+      ...tool.inputSchema.properties,
+      expected_context: { type: "string", description: "\u72EC\u7ACB\u6838\u5BF9\u9879\u76EE\u540E\u53D6\u5F97\u7684\u5B9E\u4F8B\u51ED\u8BC1\uFF1B\u7F16\u8F91\u5668\u91CD\u8F7D\u540E\u987B\u91CD\u65B0\u7ED1\u5B9A" },
+      ...guarded.has(tool.aliasFor || tool.name) || isSceneCapability(tool.name) ? {
+        expected_scene_context: { type: "string", description: "\u4F7F\u7528\u6700\u8FD1\u6253\u5F00\u56DE\u6267\u7684 sceneContext \u6216\u5C42\u7EA7\u7684 editState.sceneContext\uFF1B\u53D8\u5316\u65F6\u62D2\u7EDD\u6267\u884C\uFF0C\u987B\u91CD\u65B0\u5B9A\u4F4D\u8282\u70B9\uFF0C\u7981\u6B62\u76F2\u76EE\u91CD\u8BD5" }
+      } : {}
+    }
   } }));
 };
 
@@ -1744,8 +1796,62 @@ var UndoGroups = class {
   }
 };
 
+// src/tools/SceneContext.ts
+var import_crypto2 = require("crypto");
+var SceneContext = class {
+  constructor() {
+    this.seed = (0, import_crypto2.randomBytes)(12).toString("hex");
+    this.generation = 0;
+  }
+  read(engine, editor) {
+    var _a, _b;
+    const scene = engine.director.getScene();
+    const mode = editor.require("scene://edit-mode").curMode();
+    const root = (mode == null ? void 0 : mode.name) === "prefab" ? scene == null ? void 0 : scene.children.find((node) => {
+      var _a2;
+      return (_a2 = node._prefab) == null ? void 0 : _a2.asset;
+    }) : scene;
+    const prefabUuid = (mode == null ? void 0 : mode.name) === "prefab" ? (_b = (_a = root == null ? void 0 : root._prefab) == null ? void 0 : _a.asset) == null ? void 0 : _b._uuid : void 0;
+    if (!this.generation || scene !== this.scene || (scene == null ? void 0 : scene.uuid) !== this.sceneUuid || root !== this.root || (mode == null ? void 0 : mode.name) !== this.mode || prefabUuid !== this.prefabUuid) {
+      this.generation++;
+      this.scene = scene;
+      this.root = root;
+      this.mode = mode == null ? void 0 : mode.name;
+      this.prefabUuid = prefabUuid;
+      this.sceneUuid = scene == null ? void 0 : scene.uuid;
+    }
+    return {
+      mode: mode == null ? void 0 : mode.name,
+      sceneUuid: scene == null ? void 0 : scene.uuid,
+      prefabUuid,
+      rootNodeId: root == null ? void 0 : root.uuid,
+      sceneContext: this.seed + ":" + this.generation,
+      url: mode == null ? void 0 : mode.title
+    };
+  }
+  recovery(code, engine, editor) {
+    let editState = null;
+    try {
+      editState = this.read(engine, editor);
+    } catch (_) {
+    }
+    return {
+      code,
+      executed: false,
+      retrySafe: false,
+      editState,
+      recovery: {
+        tool: "get_scene_hierarchy",
+        arguments: { depth: 2 },
+        instruction: "\u505C\u6B62\u540E\u7EED\u4F9D\u8D56\u8C03\u7528\uFF0C\u4E22\u5F03\u65E7\u8282\u70B9 ID\uFF1B\u91CD\u65B0\u8BFB\u53D6\u5F53\u524D\u5C42\u7EA7\u5E76\u6309\u8DEF\u5F84\u5B9A\u4F4D\uFF0C\u518D\u4F7F\u7528\u65B0\u7684 sceneContext\u3002\u4E0D\u8981\u76F4\u63A5\u91CD\u653E\u5199\u64CD\u4F5C\u3002"
+      }
+    };
+  }
+};
+
 // src/scene-script.ts
 var undoGroups = new UndoGroups();
+var sceneContext = new SceneContext();
 var activeSceneBatch = null;
 function notifySceneChanged(event, uuid) {
   const notifications = event.mcpBatchNotifications;
@@ -1811,9 +1917,11 @@ var sceneTools = {
   },
   "execute-capability": async function(event, request) {
     try {
-      event.reply(null, await executeSceneCapability(request.tool, request.args, cc, findNode, loadSceneAsset, (uuid) => notifySceneChanged(event, uuid)));
+      const result = await executeSceneCapability(request.tool, request.args, cc, findNode, loadSceneAsset, (uuid) => notifySceneChanged(event, uuid));
+      if (["resolve_node", "get_scene_info", "inspect_node"].includes(request.tool)) result.editState = sceneContext.read(cc, Editor);
+      event.reply(null, result);
     } catch (err) {
-      event.reply(new Error(err.message || err));
+      event.reply(new Error(err.message || err), err instanceof NodeResolutionError ? sceneContext.recovery("NODE_NOT_FOUND", cc, Editor) : void 0);
     }
   },
   "execute-scene-batch": function(event, args) {
@@ -1844,6 +1952,7 @@ var sceneTools = {
       if (cc.director.getScene() !== scene) return done("\u573A\u666F\u5DF2\u53D8\u5316\uFF0C\u672A\u6267\u884C\u8BE5\u6B65\u9AA4");
       const method = Object.prototype.hasOwnProperty.call(SCENE_BATCH_METHODS, tool) && SCENE_BATCH_METHODS[tool];
       if (!method) return done("\u8BE5\u5DE5\u5177\u4E0D\u652F\u6301\u573A\u666F\u6279\u5904\u7406");
+      if (args.expected_scene_context !== void 0) params = { ...params, expected_scene_context: args.expected_scene_context };
       if (tool === "create_node") params = { ...params, defaultSpriteUuid: args.defaultSpriteUuid };
       const pending = sceneTools[method]({ reply: done, mcpBatchNotifications: notifications }, params);
       if (pending == null ? void 0 : pending.catch) pending.catch(done);
@@ -1861,6 +1970,7 @@ var sceneTools = {
       event.reply(null, {
         rootId: root && root.uuid,
         assetUuid: asset && asset._uuid,
+        sceneContext: sceneContext.read(cc, Editor).sceneContext,
         mode: mode && mode.name,
         activePrefabUuid: activeRoot && activeRoot._prefab.asset._uuid
       });
@@ -1887,16 +1997,7 @@ var sceneTools = {
   },
   "get-edit-state": function(event) {
     try {
-      const editMode = Editor.require("scene://edit-mode");
-      const mode = editMode.curMode();
-      const scene = cc.director.getScene();
-      const root = scene && scene.children.find((node) => node._prefab && node._prefab.asset);
-      event.reply(null, {
-        mode: mode && mode.name,
-        sceneUuid: scene && scene.uuid,
-        prefabUuid: root && root._prefab.asset._uuid,
-        url: mode && mode.title
-      });
+      event.reply(null, sceneContext.read(cc, Editor));
     } catch (e) {
       event.reply(new Error("\u8BFB\u53D6\u7F16\u8F91\u6A21\u5F0F\u5931\u8D25: " + e.message));
     }
@@ -1937,10 +2038,10 @@ var sceneTools = {
     const { nodeId = null, depth = 2, includeDetails = false } = args || {};
     const scene = cc.director.getScene();
     let rootNode = scene;
-    if (nodeId) {
+    if (nodeId !== null) {
       rootNode = findNode(nodeId);
       if (!rootNode) {
-        if (event.reply) event.reply(new Error(`\u627E\u4E0D\u5230\u6307\u5B9A\u7684\u8D77\u59CB\u8282\u70B9: ${nodeId}`));
+        if (event.reply) event.reply(new Error(`NODE_NOT_FOUND: \u627E\u4E0D\u5230\u6307\u5B9A\u7684\u8D77\u59CB\u8282\u70B9: ${nodeId}`), sceneContext.recovery("NODE_NOT_FOUND", cc, Editor));
         return;
       }
     }
@@ -1997,6 +2098,7 @@ var sceneTools = {
     }
     try {
       const hierarchy = dumpNodes(rootNode, 0);
+      if (hierarchy) hierarchy.editState = sceneContext.read(cc, Editor);
       if (event.reply) event.reply(null, hierarchy);
     } catch (err) {
       event.reply(err);
@@ -2253,7 +2355,7 @@ var sceneTools = {
           if (event.reply) event.reply(null, results);
         } else {
           const target = findNode(nodeId);
-          if (!target) throw new Error("\u627E\u4E0D\u5230\u8282\u70B9");
+          if (!target) return event.reply(new Error("NODE_NOT_FOUND: \u627E\u4E0D\u5230\u8282\u70B9: " + nodeId), sceneContext.recovery("NODE_NOT_FOUND", cc, Editor));
           if (event.reply) event.reply(null, queryComponents(target, args, cc));
         }
       } catch (err) {
@@ -3299,4 +3401,19 @@ var sceneTools = {
     }
   }
 };
+for (const method of Object.keys(sceneTools)) {
+  const handler = sceneTools[method];
+  sceneTools[method] = function(event, args) {
+    var _a;
+    try {
+      const expected = method === "execute-capability" ? (_a = args == null ? void 0 : args.args) == null ? void 0 : _a.expected_scene_context : args == null ? void 0 : args.expected_scene_context;
+      if (expected !== void 0 && expected !== sceneContext.read(cc, Editor).sceneContext) {
+        return event.reply(new Error("SCENE_CONTEXT_CHANGED: \u7F16\u8F91\u573A\u666F\u6216\u9884\u5236\u4F53\u5B9E\u4F8B\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u83B7\u53D6\u8282\u70B9\u540E\u518D\u64CD\u4F5C"), sceneContext.recovery("SCENE_CONTEXT_CHANGED", cc, Editor));
+      }
+      return handler.call(this, event, args);
+    } catch (err) {
+      if (event.reply) event.reply(err);
+    }
+  };
+}
 module.exports = sceneTools;

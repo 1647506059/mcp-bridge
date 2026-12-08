@@ -146,7 +146,7 @@ function assetDeletionFixture(initial = 'watch-on', requested = ['db://assets/pr
       if (autoReply) deleteReply(failed);
     },
   };
-  const { EditorWriteTools } = loadSource('tools/EditorWriteTools.ts', { ...clock, Editor: { assetdb: db } }, {
+  const { EditorWriteTools } = loadSource('tools/EditorWriteTools.ts', { ...clock, process: { platform: 'win32' }, Editor: { assetdb: db } }, {
     fs: { existsSync: name => disk.has(name) },
     '../core/CommandQueue': { CommandQueue: { trackEditorOperation: () => () => released++, blockPending: reason => blocked = reason } },
   });
@@ -232,4 +232,96 @@ test('批量删除入口保持项目凭证、路径校验和数量边界', () =>
   for (const paths of [[], ['db://assets'], ['db://assets/../secret'], Array(501).fill('db://assets/probe.txt')]) {
     assert.throws(() => validateToolCall('delete_assets', { paths }, tools));
   }
+});
+
+function assetMoveFixture(initial = 'watch-on') {
+  const clock = fakeClock(), calls = [], replies = [], disk = new Set(), registered = new Map();
+  const source = 'db://assets/source/folder', target = 'db://assets/target/folder';
+  const file = url => '/project/assets/' + url.slice('db://assets/'.length);
+  for (const url of [source, 'db://assets/target']) { registered.set(url, url === source ? 'original-uuid' : 'parent-uuid'); disk.add(file(url)); disk.add(file(url) + '.meta'); }
+  let state = initial, moveReply, released = 0, blocked = '', autoReply = true, parentError = null;
+  const db = {
+    exists: url => registered.has(url), urlToFspath: file, urlToUuid: url => registered.get(url),
+    getWatchState: () => state,
+    watchOFF() { calls.push('pause'); state = 'watch-stopping'; clock.setTimeout(() => state = 'watch-off', 40); },
+    watchON() { calls.push('resume'); state = 'watch-starting'; clock.setTimeout(() => state = 'watch-on', 20); },
+    move(from, to, cb) {
+      calls.push({ from, to, state });
+      moveReply = err => {
+        if (!err) {
+          registered.set(to, registered.get(from)); registered.delete(from);
+          disk.delete(file(from)); disk.delete(file(from) + '.meta'); disk.add(file(to)); disk.add(file(to) + '.meta');
+        }
+        cb(err);
+      };
+      if (autoReply) moveReply(null);
+    },
+  };
+  const { EditorWriteTools } = loadSource('tools/EditorWriteTools.ts', { ...clock, process: { platform: 'win32' }, Editor: { assetdb: db } }, {
+    fs: { existsSync: name => disk.has(name) },
+    '../utils/AssetPatcher': { AssetPatcher: { safeCreateDirectory(url, cb) {
+      calls.push({ parent: url }); if (parentError) return cb(parentError);
+      registered.set(url, 'new-parent'); disk.add(file(url)); cb(null);
+    } } },
+    '../core/CommandQueue': { CommandQueue: { trackEditorOperation: () => () => released++, blockPending: reason => blocked = reason } },
+  });
+  return { clock, calls, replies, disk, registered, source, target, file, db, EditorWriteTools,
+    start: () => EditorWriteTools.moveAsset(source, target, (...args) => replies.push(args)),
+    released: () => released, blocked: () => blocked, state: value => state = value,
+    holdReply: () => autoReply = false, reply: error => moveReply(error), failParent: error => parentError = error };
+}
+
+test('目录移动先等监听停止，仅移动到目标而不提前创建目标目录，保留UUID', () => {
+  const f = assetMoveFixture(); f.start(); assert.deepEqual(f.calls, ['pause']);
+  f.clock.tick(100);
+  assert.equal(f.replies[0][0], null); assert.equal(f.registered.get(f.target), 'original-uuid');
+  assert.deepEqual(f.calls[1], { from: f.source, to: f.target, state: 'watch-off' });
+  assert.equal(f.calls.at(-1), 'resume'); assert.equal(f.released(), 1);
+});
+
+test('移动只创建缺失父目录，目标冲突在提交原生任务前返回且不覆盖', () => {
+  const f = assetMoveFixture('watch-off'); f.registered.delete('db://assets/target'); f.disk.delete(f.file('db://assets/target'));
+  f.start(); f.clock.tick(100);
+  assert.deepEqual(f.calls[0], { parent: 'db://assets/target' }); assert.equal(f.replies[0][0], null);
+  const conflict = assetMoveFixture(); conflict.disk.add(conflict.file(conflict.target)); conflict.start();
+  assert.equal(conflict.calls.length, 0); assert.match(String(conflict.replies[0][0]), /ASSET_DESTINATION_EXISTS/);
+  assert.equal(conflict.replies[0][1].executed, false); assert.equal(conflict.registered.get(conflict.source), 'original-uuid');
+});
+
+test('移动超时保留锁，迟到完成读回及监听恢复后释放，不重复提交或回复', () => {
+  const f = assetMoveFixture(); f.holdReply(); f.start(); f.clock.tick(30000);
+  assert.equal(f.replies.length, 1); assert.ok(f.blocked()); assert.equal(f.released(), 0);
+  f.reply(null); f.clock.tick(1000);
+  assert.equal(f.replies.length, 1); assert.equal(f.released(), 1);
+  assert.equal(f.calls.filter(item => item?.from).length, 1); assert.equal(f.calls.at(-1), 'resume');
+});
+
+test('移动失败仍恢复原监听，暂停迟到或父目录导入失败不执行移动', () => {
+  const f = assetMoveFixture(); f.holdReply(); f.start(); f.clock.tick(60); f.reply(new Error('move failed')); f.clock.tick(100);
+  assert.match(String(f.replies[0][0]), /move failed/); assert.equal(f.calls.at(-1), 'resume'); assert.equal(f.released(), 1);
+  const late = assetMoveFixture(); late.db.watchOFF = () => late.state('watch-stopping'); late.start(); late.clock.tick(30000);
+  late.state('watch-off'); late.clock.tick(1000);
+  assert.equal(late.calls.filter(item => item?.from).length, 0); assert.equal(late.replies.length, 1); assert.equal(late.released(), 1);
+  const parent = assetMoveFixture(); parent.registered.delete('db://assets/target'); parent.failParent(new Error('import failed'));
+  parent.start(); parent.clock.tick(100);
+  assert.match(String(parent.replies[0][0]), /import failed/); assert.equal(parent.calls.filter(item => item?.from).length, 0);
+  assert.equal(parent.calls.at(-1), 'resume'); assert.equal(parent.released(), 1);
+});
+
+test('移动回执先到时仍等源路径和meta消失、目标meta存在才报告成功', () => {
+  const f = assetMoveFixture(); let callback;
+  f.db.move = (source, target, cb) => { callback = cb; f.registered.set(target, 'original-uuid'); f.registered.delete(source); f.disk.add(f.file(target)); };
+  f.start(); f.clock.tick(60); callback(null);
+  assert.equal(f.replies.length, 0); assert.equal(f.calls.includes('resume'), false);
+  f.disk.delete(f.file(f.source)); f.disk.delete(f.file(f.source) + '.meta'); f.clock.tick(30);
+  assert.equal(f.replies.length, 0);
+  f.disk.add(f.file(f.target) + '.meta'); f.clock.tick(100);
+  assert.equal(f.replies[0][0], null); assert.equal(f.released(), 1);
+});
+
+test('暂停期间出现目标冲突时不移动，单独meta残留同样在预检时拦截', () => {
+  const f = assetMoveFixture(); f.start(); f.disk.add(f.file(f.target)); f.clock.tick(100);
+  assert.equal(f.calls.filter(item => item?.from).length, 0); assert.equal(f.replies[0][1].code, 'ASSET_DESTINATION_EXISTS');
+  const meta = assetMoveFixture(); meta.disk.add(meta.file(meta.target) + '.meta'); meta.start();
+  assert.equal(meta.calls.length, 0); assert.equal(meta.replies[0][1].code, 'ASSET_DESTINATION_EXISTS');
 });

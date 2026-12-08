@@ -35,6 +35,7 @@ var __importStar = (this && this.__importStar) || (function () {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.ToolDispatcher = void 0;
 const EditorScreenshot_1 = require("./EditorScreenshot");
+const UiAssetPreflight_1 = require("./UiAssetPreflight");
 const EditorInput_1 = require("./EditorInput");
 const ProjectContext_1 = require("../core/ProjectContext");
 const AtomicFile_1 = require("../utils/AtomicFile");
@@ -226,28 +227,6 @@ class ToolDispatcher {
             Logger_1.Logger.info("[性能优化] 检测到写操作，已主动清空截图缓存");
         }
     }
-    static _ensureParentDirSync(targetPath) {
-        const ext = pathModule.extname(targetPath);
-        let dir = targetPath;
-        if (ext) {
-            dir = pathModule.dirname(targetPath);
-        }
-        if (dir === 'db://assets')
-            return false;
-        const fsPath = Editor.assetdb.urlToFspath(dir);
-        if (!fsPath)
-            return false;
-        if (!fs.existsSync(fsPath)) {
-            const parentDir = pathModule.dirname(dir);
-            this._ensureParentDirSync(parentDir);
-            const dirName = pathModule.basename(dir);
-            const parentFsPath = Editor.assetdb.urlToFspath(parentDir);
-            fs.mkdirSync(pathModule.join(parentFsPath, dirName));
-            Editor.assetdb.refresh(dir);
-            return true;
-        }
-        return false;
-    }
     static generateFileId() { return AssetPatcher_1.AssetPatcher.generateFileId(); }
     static fixPrefabRootFileId(fp) { return AssetPatcher_1.AssetPatcher.fixPrefabRootFileId(fp); }
     static handleMcpCall(name, args, callback, internalAlias = false) {
@@ -265,12 +244,16 @@ class ToolDispatcher {
         }
         const alias = (0, ToolCapabilities_1.resolveToolAlias)(name, args);
         if (alias.name !== name) {
-            const descriptor = (0, ToolCapabilities_1.toolAlias)(name), parentPath = alias.name === "create_node" && args.parentPath && !args.parentId;
-            if ((descriptor.nodeKey && !alias.args[descriptor.nodeKey] && (args.path || args.name)) || parentPath) {
-                return CommandQueue_1.CommandQueue.callSceneScriptWithTimeout("mcp-bridge", "execute-capability", { tool: "resolve_node", args: parentPath ? { path: args.parentPath } : args }, (err, node) => {
+            const descriptor = (0, ToolCapabilities_1.toolAlias)(name), parentPath = alias.name === "create_node" && args.parentPath && args.parentId == null;
+            if ((descriptor.nodeKey && alias.args[descriptor.nodeKey] == null && (args.path || args.name)) || parentPath) {
+                return CommandQueue_1.CommandQueue.callSceneScriptWithTimeout("mcp-bridge", "execute-capability", { tool: "resolve_node", args: parentPath ? { path: args.parentPath, expected_scene_context: args.expected_scene_context } : args }, (err, node) => {
+                    var _a;
                     if (err)
-                        return callback(err);
-                    ToolDispatcher.handleMcpCall(alias.name, { ...alias.args, [parentPath ? "parentId" : descriptor.nodeKey]: node.uuid }, callback, true);
+                        return callback(err, node);
+                    if (!((_a = node.editState) === null || _a === void 0 ? void 0 : _a.sceneContext))
+                        return callback("定位结果缺少编辑实例凭证，请重新查询当前层级");
+                    ToolDispatcher.handleMcpCall(alias.name, { ...alias.args, expected_scene_context: node.editState.sceneContext,
+                        [parentPath ? "parentId" : descriptor.nodeKey]: node.uuid }, callback, true);
                 });
             }
             return ToolDispatcher.handleMcpCall(alias.name, alias.args, callback, true);
@@ -330,6 +313,9 @@ class ToolDispatcher {
             case "inspect_asset_dependencies":
                 (0, AssetDependencies_1.inspectAssetDependencies)(args, Editor.assetdb).then(result => callback(null, result), err => callback(err.message));
                 break;
+            case "inspect_ui_assets":
+                (0, UiAssetPreflight_1.inspectUiAssets)(args, Editor.assetdb, require("electron").nativeImage).then(result => callback(null, result), err => callback(err.message));
+                break;
             case "get_selected_node":
                 const ids = Editor.Selection.curSelection("node");
                 callback(null, ids);
@@ -339,7 +325,7 @@ class ToolDispatcher {
                 break;
             case "save_scene":
                 ToolDispatcher.isSceneBusy = true;
-                CommandQueue_1.CommandQueue.callSceneScriptWithTimeout("mcp-bridge", "save-scene", {}, (err, res) => {
+                CommandQueue_1.CommandQueue.callSceneScriptWithTimeout("mcp-bridge", "save-scene", args, (err, res) => {
                     ToolDispatcher.isSceneBusy = false;
                     callback(err, res);
                 });
@@ -347,7 +333,7 @@ class ToolDispatcher {
             case "save_prefab":
                 ToolDispatcher.isSceneBusy = true;
                 // addLog("info", "调用场景脚本保存预制体...");
-                CommandQueue_1.CommandQueue.callSceneScriptWithTimeout("mcp-bridge", "save-prefab", {}, (err, res) => {
+                CommandQueue_1.CommandQueue.callSceneScriptWithTimeout("mcp-bridge", "save-prefab", args, (err, res) => {
                     ToolDispatcher.isSceneBusy = false;
                     callback(err, res);
                 });
@@ -355,7 +341,7 @@ class ToolDispatcher {
             case "close_prefab":
                 ToolDispatcher.isSceneBusy = true;
                 // addLog("info", "调用场景脚本退出预制体模式...");
-                CommandQueue_1.CommandQueue.callSceneScriptWithTimeout("mcp-bridge", "close-prefab", {}, (err, res) => {
+                CommandQueue_1.CommandQueue.callSceneScriptWithTimeout("mcp-bridge", "close-prefab", args, (err, res) => {
                     ToolDispatcher.isSceneBusy = false;
                     callback(err, res);
                 });
@@ -368,7 +354,7 @@ class ToolDispatcher {
                 CommandQueue_1.CommandQueue.callSceneScriptWithTimeout("mcp-bridge", "update-node-transform", args, (err, result) => {
                     if (err) {
                         // addLog("error", `Transform update failed: ${err}`);
-                        callback(err);
+                        callback(err, result);
                     }
                     else {
                         callback(null, "变换信息已更新");
@@ -397,7 +383,7 @@ class ToolDispatcher {
                     prefabUrl = `db://assets/${nodeName}.prefab`;
                 }
                 // 节点重命名已移至 scene-script 的 create-prefab 中同步执行，消除 IPC 竞态
-                ToolDispatcher._createPrefabViaSceneScript(args.nodeId, prefabUrl, nodeName, callback);
+                ToolDispatcher._createPrefabViaSceneScript(args.nodeId, prefabUrl, nodeName, callback, args.expected_scene_context);
                 break;
             }
             case "open_scene":
@@ -618,11 +604,11 @@ class ToolDispatcher {
      * @param {string} prefabUrl 预制体的 db:// 路径，如 db://assets/MyPrefab.prefab
      * @param {Function} callback 完成回调 (err, result)
      */
-    static _createPrefabViaSceneScript(nodeId, prefabUrl, nodeName, callback) {
-        CommandQueue_1.CommandQueue.callSceneScriptWithTimeout("mcp-bridge", "create-prefab", { nodeId, nodeName }, (err, serializedData) => {
+    static _createPrefabViaSceneScript(nodeId, prefabUrl, nodeName, callback, expected_scene_context) {
+        CommandQueue_1.CommandQueue.callSceneScriptWithTimeout("mcp-bridge", "create-prefab", { nodeId, nodeName, expected_scene_context }, (err, serializedData) => {
             if (err) {
                 // addLog("error", `[create-prefab] 序列化节点失败: ${err}`);
-                return callback(err);
+                return callback(err, serializedData);
             }
             if (!serializedData) {
                 return callback("序列化返回空数据");
@@ -757,7 +743,7 @@ export default class NewScript extends cc.Component {
             }, callback);
             return;
         }
-        (0, BatchOperations_1.executeBatch)(args, allowedTools, (tool, params, done) => ToolDispatcher.handleMcpCall(tool, params, done), callback);
+        (0, BatchOperations_1.executeBatch)(args, allowedTools, (tool, params, done) => ToolDispatcher.handleMcpCall(tool, args.expected_scene_context === undefined ? params : { ...params, expected_scene_context: args.expected_scene_context }, done), callback);
     }
     static executeJavascript(name, args, callback) {
         var _a;
@@ -843,53 +829,7 @@ export default class NewScript extends cc.Component {
                 });
                 break;
             case "move":
-                if (!Editor.assetdb.exists(path)) {
-                    return callback(`源资源不存在: ${path}`);
-                }
-                if (!targetPath) {
-                    return callback(`未提供目标路径 targetPath`);
-                }
-                // 对于 move 操作，虽然我们可以使用 safeCreateAsset 的目录创建和刷新思路，
-                // 但是它本质是一个 move 而不是 create。所以我们需要手动预创建目录并刷新。
-                let hasNewDir = false;
-                try {
-                    if (typeof ToolDispatcher._ensureParentDirSync !== "function") {
-                        let allKeys = [];
-                        for (let k in Editor.assetdb) {
-                            allKeys.push(k);
-                        }
-                        const dbMethods = allKeys.filter((k) => k.toLowerCase().includes("move") || k.toLowerCase().includes("dir"));
-                        // addLog("warn", `[2.4.10 Debug] \`ToolDispatcher._ensureParentDirSync\` is missing.`);
-                        // addLog("warn", `[2.4.10 Debug] Editor.assetdb 相关 API: ${dbMethods.join(", ")}`);
-                        // 在 2.4.10 中不存在此同步方法，跳过手动创建目录，直接让原有 move 接口处理看效果
-                        hasNewDir = false;
-                    }
-                    else {
-                        hasNewDir = ToolDispatcher._ensureParentDirSync(targetPath);
-                    }
-                }
-                catch (e) {
-                    // addLog("error", `[2.4.10 Debug] 创建物理目录异常: ${e.message}`);
-                    return callback(`创建物理目录失败: ${e.message}`);
-                }
-                const onMoveComplete = (err) => {
-                    if (!Editor.App.focused) {
-                        Editor.AssetDB.runDBWatch("on");
-                    }
-                    if (err)
-                        return callback(err);
-                    if (hasNewDir) {
-                        const dirUrl = targetPath.substring(0, targetPath.lastIndexOf("/"));
-                        Editor.assetdb.refresh(dirUrl, (refreshErr) => {
-                            callback(refreshErr, refreshErr ? null : `资源已移动到: ${targetPath}`);
-                        });
-                    }
-                    else {
-                        callback(null, `资源已移动到: ${targetPath}`);
-                    }
-                };
-                Editor.AssetDB.runDBWatch("off");
-                Editor.assetdb.move(path, targetPath, onMoveComplete);
+                EditorWriteTools_1.EditorWriteTools.moveAsset(path, targetPath, callback);
                 break;
             case "get_info":
                 if (!Editor || !Editor.assetdb) {
@@ -1017,7 +957,7 @@ export default class NewScript extends cc.Component {
                 const prefabName = fileName.replace(".prefab", "");
                 // 节点重命名已移至 scene-script 的 create-prefab 中同步执行，消除 IPC 竞态
                 const createdPrefabUrl = `${targetDir}/${prefabName}.prefab`;
-                ToolDispatcher._createPrefabViaSceneScript(nodeId, createdPrefabUrl, prefabName, callback);
+                ToolDispatcher._createPrefabViaSceneScript(nodeId, createdPrefabUrl, prefabName, callback, args.expected_scene_context);
                 break;
             case "save": // 兼容 AI 幻觉
             case "update":
@@ -1038,6 +978,7 @@ export default class NewScript extends cc.Component {
                 CommandQueue_1.CommandQueue.callSceneScriptWithTimeout("mcp-bridge", "instantiate-prefab", {
                     prefabUuid: prefabUuid,
                     parentId: parentId,
+                    expected_scene_context: args.expected_scene_context,
                 }, callback);
                 break;
             case "get_info":

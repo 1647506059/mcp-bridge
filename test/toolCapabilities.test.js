@@ -26,6 +26,13 @@ test('独立入口固定操作与类型，保留必要参数校验', () => {
   assert.throws(() => validateToolCall('write_script', { path: 'db://assets/a.js' }, tools), /content/);
 });
 
+test('节点查询/写入及独立别名公开编辑会话凭证并校验类型', () => {
+  for (const name of ['get_scene_hierarchy', 'get_hierarchy', 'inspect_component', 'set_component_property', 'resolve_node', 'create_label', 'close_prefab', 'batch_execute']) {
+    assert.equal(tools.find(tool => tool.name === name).inputSchema.properties.expected_scene_context.type, 'string');
+  }
+  assert.throws(() => validateToolCall('get_scene_hierarchy', { expected_scene_context: 123 }, tools), /expected_scene_context/);
+});
+
 test('操作白名单同步约束组合入口、独立别名与批处理', () => {
   const list = selectToolProfile(tools, { MCP_BRIDGE_TOOL_PROFILE: 'full', MCP_BRIDGE_TOOL_ACTIONS: JSON.stringify({ manage_components: ['get'] }) });
   assert.ok(list.some(tool => tool.name === 'list_components')); assert.ok(!list.some(tool => tool.name === 'add_component'));

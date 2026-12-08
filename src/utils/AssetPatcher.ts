@@ -76,7 +76,11 @@ export class AssetPatcher {
 	/**
 	 * 安全创建资源 (V8 完美原子级联方案)
 	 */
-	public static safeCreateAsset(path: string, content: string | Buffer, originalCallback: Function, postCreateModifier: Function | null = null) {
+    public static safeCreateDirectory(path: string, callback: Function) {
+        AssetPatcher.safeCreateAsset(path, null, callback);
+    }
+
+    public static safeCreateAsset(path: string, content: string | Buffer | null, originalCallback: Function, postCreateModifier: Function | null = null) {
 		try { validateAssetUrl(path); } catch (err) { originalCallback(err); return; }
 		const fileName = path.substring(path.lastIndexOf("/") + 1);
 
@@ -105,9 +109,10 @@ export class AssetPatcher {
 		try {
 			fs.mkdirSync(deepTempPath, { recursive: true });
 			const fileTempPath = pathMod.join(deepTempPath, fileName);
-			fs.writeFileSync(fileTempPath, content);
+            if (content === null) fs.mkdirSync(fileTempPath);
+            else fs.writeFileSync(fileTempPath, content);
 		} catch (e) {
-			try { fs.rmdirSync(tempBase, { recursive: true }); } catch (_) {}
+            try { fs.rmSync(tempBase, { recursive: true, force: true }); } catch (_) {}
             return originalCallback(`在临时隔离区写入文件失败: ${e.message}`);
 		}
 
@@ -125,7 +130,7 @@ export class AssetPatcher {
             if (finished) return;
             finished = true; clearTimeout(deadline);
 			try {
-				fs.rmdirSync(tempBase, { recursive: true });
+                fs.rmSync(tempBase, { recursive: true, force: true });
 			} catch (e) {}
 			try { if (!reported) originalCallback(err || null, msg); } finally { release(); }
 		};

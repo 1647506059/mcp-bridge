@@ -5,7 +5,7 @@ export const SCRIPT_PACKET = "mcp-bridge.script.v1";
 export const SCRIPT_TOOLS = ["execute_javascript", "execute_editor_script", "execute_scene_script"];
 export function scriptToolDefinitions() {
     return SCRIPT_TOOLS.map(name => ({ name, category: "execution", profile: name === "execute_javascript" ? "core" : "full",
-        description: "执行通用 JavaScript；支持 return、await、run(env)、module.exports 函数。editor 可访问 Editor/require/fs/path，scene 可访问 cc/scene/director。拥有编辑器进程权限，非安全沙箱；超时不代表取消副作用。",
+        description: "执行通用 JavaScript；支持 return、await、run(env)、module.exports 函数。editor 可访问 Editor/require/fs/path，scene 可访问 cc/scene/director；主进程 AssetDB 查询须在 editor 执行，2.4 按 URL 使用 Editor.assetdb.assetInfo(url)，按 UUID 使用 assetInfoByUuid(uuid)，不存在 assetInfoByUrl，queryInfoByUrl/Uuid 不保证可用。调用前用 typeof 核对 API；process/global 未直接注入，editor 需用 require('process')。拥有编辑器进程权限，非安全沙箱；超时不代表取消副作用。",
         inputSchema: { type: "object", properties: {
             code: { type: "string", description: "JavaScript 源码，最多 256KiB。" },
             ...(name === "execute_javascript" ? { context: { type: "string", enum: ["editor", "scene"] } } : {}),
@@ -21,6 +21,14 @@ export function validateJavascript(args) {
     if (args.safety_checks !== false && /\b(?:require\s*\(\s*['"](?:node:)?child_process['"]|process\s*\.\s*(?:exit|kill)\s*\(|fs\s*\.\s*(?:promises\s*\.\s*)?(?:rm|rmdir|unlink|truncate)(?:Sync)?\s*\()/.test(args.code)) {
         throw new Error("脚本静态检查拒绝删除文件、退出进程或启动子进程；确认脚本内容后可传 safety_checks:false。此检查不是安全沙箱");
     }
+}
+
+function scriptErrorMessage(error, context) {
+    let message = String(error?.message || error);
+    if (context === "editor" && /Editor\.assetdb\.(?:assetInfoByUrl|queryInfoByUrl|queryInfoByUuid) is not a function/.test(message)) {
+        message += "；Creator 2.4 主进程按 URL 查询使用 Editor.assetdb.assetInfo(url)，按 UUID 使用 Editor.assetdb.assetInfoByUuid(uuid)。调用前请用 typeof 核对方法，不要根据名称猜测 API。";
+    }
+    return message.slice(0, 4000);
 }
 
 /** vm 的同步截止保护与外部异步超时分别处理；实际 completion 始终保留。 */
@@ -51,7 +59,7 @@ return module.exports == null ? null : (typeof module.exports !== "object" || Ob
     const completion = Promise.resolve(result).then(value => {
         const safe = boundedValue(value === undefined ? null : value, 1024 * 1024, 12);
         return { kind: SCRIPT_PACKET, data: safe.value, truncated: safe.truncated, execution: execution() };
-    }, error => ({ kind: SCRIPT_PACKET, data: null, error: { message: String(error?.message || error).slice(0, 4000) }, execution: execution() }))
+    }, error => ({ kind: SCRIPT_PACKET, data: null, error: { message: scriptErrorMessage(error, environment.context) }, execution: execution() }))
         .then(packet => { active = false; return packet; });
     return { completion, timeout, snapshot: execution };
 }

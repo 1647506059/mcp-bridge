@@ -114,7 +114,8 @@ test('依赖检查识别缺失、数据库残留及子资源；截断不会误�
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const file = path.join(root, 'view.prefab'), texture = path.join(root, 'icon.png');
   fs.writeFileSync(texture, 'image');
-  fs.writeFileSync(file, JSON.stringify([{ icon: { __uuid__: 'valid' }, stale: { __uuid__: 'stale' }, missing: { __uuid__: 'missing' } }]));
+  fs.writeFileSync(file, JSON.stringify([{ icons: Array.from({ length: 13 }, () => ({ __uuid__: 'valid' })),
+    stale: { __uuid__: 'stale' }, missing: { __uuid__: 'missing' } }]));
   const db = { urlToFspath: url => url === 'db://assets' ? root : file, urlToUuid: () => 'view',
     uuidToUrl: id => id === 'missing' ? null : 'db://assets/' + id, uuidToFspath: id => id === 'valid' ? texture + '/frame' : path.join(root, 'deleted.png'),
     isSubAssetByUuid: id => id === 'valid' };
@@ -124,6 +125,15 @@ test('依赖检查识别缺失、数据库残留及子资源；截断不会误�
   assert.equal(result.dependencies[0].exists, true); assert.equal(result.dependencies[1].resolved, true); assert.equal(result.dependencies[1].exists, false);
   const partial = await inspectAssetDependencies({ target: 'db://assets/view.prefab', limit: 1 }, db);
   assert.equal(partial.truncated, true); assert.equal(partial.ok, false);
+  assert.equal(partial.referenceCount, 3); assert.equal(partial.nextOffset, 1);
+  assert.equal(partial.dependencies[0].locationCount, 13);
+  assert.equal(partial.dependencies[0].locationsTruncated, true);
+  assert.equal(partial.dependencies[0].locations.length, 10);
+  const tail = await inspectAssetDependencies({ target: partial.target, offset: partial.nextOffset, sourceSha256: partial.sourceSha256 }, db);
+  assert.equal(tail.dependencies.map(entry => entry.uuid).join(','), 'stale,missing');
+  assert.equal(tail.nextOffset, null); assert.equal(tail.complete, false);
+  fs.appendFileSync(file, '\n');
+  await assert.rejects(inspectAssetDependencies({ target: partial.target, offset: 1, sourceSha256: partial.sourceSha256 }, db), /资源内容已变化/);
   await assert.rejects(inspectAssetDependencies({ target: 'db://assets/../secret.prefab' }, db));
 });
 
@@ -202,4 +212,30 @@ test('截图缺失有效窗口尺寸不承诺坐标可用，60秒后回执过期
   const metadata = receipts.register(s.win, geometry, { width: 1000, height: 800 }, { x: 0, y: 0, width: 1000, height: 800 }, { width: 1000, height: 800 }, 0, true);
   now = 60001;
   assert.throws(() => receipts.resolve({ captureId: metadata.captureId, points: [{ x: 0, y: 0 }] }, 0, s.win), /失效/);
+});
+
+test('视口居中和 Creator 资源事件废弃旧截图，卸载回收监听', async () => {
+  const s = screenshotFixture();
+  let centered = 0;
+  s.Editor.Ipc = { sendToPanel(panel, msg, arg) {
+    if (msg === 'scene:query-hierarchy') arg(null, null, { children: [{ name: 'Canvas', id: 'canvas' }] });
+    else centered++;
+  } };
+  const capture = async args => (await s.capture({ ...args, includeMetadata: true })).result.captureId;
+  const coordinates = captureId => s.api.resolveCoordinates({ captureId, points: [{ x: 1, y: 1 }] });
+  const first = await capture({});
+  const next = await capture({ centerViewport: true });
+  assert.equal(centered, 1);
+  assert.throws(() => coordinates(first), /失效/);
+  assert.equal(coordinates(next).captureId, next);
+
+  const { EventEmitter } = require('node:events');
+  const ipc = new EventEmitter();
+  const stop = s.api.observeChanges(ipc);
+  ipc.emit('asset-db:asset-changed');
+  assert.throws(() => coordinates(next), /失效/);
+  const fresh = await capture({});
+  stop();
+  ipc.emit('scene:dirty');
+  assert.equal(coordinates(fresh).captureId, fresh);
 });

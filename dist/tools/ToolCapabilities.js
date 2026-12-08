@@ -57,6 +57,7 @@ for (const [target, category, entries] of [
     for (const [name, action, readOnly] of entries)
         alias(name, target, action, category, readOnly, `${name}：${target} 的 ${action} 独立入口。`, {}, target === "manage_asset" ? ["path"] : undefined);
 alias("delete_assets", "manage_asset", "delete", "assets", false, "批量删除资源。暂停后台监听后一次提交 AssetDB，等待数据库、文件、meta 删除及原监听恢复；合并重复和父子路径。结果未知时禁止重试。", {}, ["paths"], { paths: { type: "array", minItems: 1, maxItems: 500, items: { type: "string" }, description: "db://assets/ 下的资源 URL，不允许资源根目录；不要再传单个 path" } });
+aliases.find(item => item.name === "move_asset").description = "移动资源并保持 UUID；先预检目标冲突，等待暂停监听，只导入缺失父目录，确认源/目标/meta 与数据库一致并恢复原监听。ASSET_DESTINATION_EXISTS 须先处理冲突，超时禁止直接重试。";
 function toolAlias(name) {
     const item = aliases.find(item => item.name === name);
     if (!item)
@@ -65,6 +66,7 @@ function toolAlias(name) {
     return { ...item, nodeKey };
 }
 function resolveToolAlias(name, args = {}) {
+    var _a, _b;
     const item = toolAlias(name);
     if (!item)
         return { name, args };
@@ -75,8 +77,8 @@ function resolveToolAlias(name, args = {}) {
         normalized.type = item.defaults.type;
     if (item.defaults.componentType)
         normalized.componentType = item.defaults.componentType;
-    if (item.nodeKey && !normalized[item.nodeKey])
-        normalized[item.nodeKey] = normalized.uuid || normalized.nodeId || normalized.id;
+    if (item.nodeKey && normalized[item.nodeKey] == null)
+        normalized[item.nodeKey] = (_b = (_a = normalized.uuid) !== null && _a !== void 0 ? _a : normalized.nodeId) !== null && _b !== void 0 ? _b : normalized.id;
     if (!normalized.componentType && normalized.componentName)
         normalized.componentType = normalized.componentName;
     if (name === "set_component_property")
@@ -109,12 +111,12 @@ function granularTools(base) {
             inputSchema: { type: "object", properties, required } };
     });
 }
-const READ_ONLY = new Set(["get_selected_node", "get_scene_hierarchy", "find_gameobjects", "read_console", "validate_script", "run_script_diagnostics", "check_asset_ready", "validate_prefab", "search_project", "get_sha", "resolve_capture_coordinates", "inspect_asset_dependencies", "find_references", "get_project_info", "inspect_builder_targets", "get_active_instances"]);
+const READ_ONLY = new Set(["get_selected_node", "get_scene_hierarchy", "find_gameobjects", "read_console", "validate_script", "run_script_diagnostics", "check_asset_ready", "validate_prefab", "search_project", "get_sha", "resolve_capture_coordinates", "inspect_asset_dependencies", "inspect_ui_assets", "find_references", "get_project_info", "inspect_builder_targets", "get_active_instances"]);
 const CATEGORY_NAMES = {
     project: ["get_project_info", "get_active_instances", "set_active_instance", "get_tool_catalog", "get_editor_state"],
     scene: ["get_selected_node", "get_scene_hierarchy", "find_gameobjects", "find_references", "set_node_name", "update_node_transform", "create_node", "create_scene", "open_scene", "save_scene", "scene_management"],
     prefabs: ["create_prefab", "open_prefab", "save_prefab", "close_prefab", "prefab_management", "modify_prefab_offline", "modify_scene_offline"],
-    diagnostics: ["validate_prefab", "validate_script", "run_script_diagnostics", "inspect_asset_dependencies", "inspect_builder_targets"],
+    diagnostics: ["validate_prefab", "validate_script", "run_script_diagnostics", "inspect_asset_dependencies", "inspect_builder_targets", "inspect_ui_assets"],
     assets: ["manage_asset", "check_asset_ready"], files: ["manage_script", "apply_text_edits", "get_sha", "search_project"],
     screenshots: ["capture_editor_screenshot", "resolve_capture_coordinates"], input: ["simulate_mouse_drag", "simulate_mouse_click"],
     logs: ["read_console"], components: ["manage_components"], events: ["button_events"],

@@ -9,7 +9,17 @@ const SceneCapabilities_1 = require("./SceneCapabilities");
 const ScriptExecution_1 = require("./ScriptExecution");
 const ProjectFiles_1 = require("./ProjectFiles");
 const EditorCapabilities_1 = require("./EditorCapabilities");
+const visualChanges = ["scene:dirty", "scene:ready", "scene:set-current-scene", "scene:enter-prefab-edit-mode", "scene:update-title",
+    "asset-db:asset-changed", "asset-db:asset-uuid-changed", "asset-db:assets-created", "asset-db:assets-deleted", "asset-db:assets-moved"];
 class EditorScreenshot {
+    static observeChanges(ipc) {
+        for (const event of visualChanges)
+            ipc.on(event, this.onVisualChange);
+        return () => {
+            for (const event of visualChanges)
+                ipc.removeListener(event, this.onVisualChange);
+        };
+    }
     static invalidate() { this.generation++; this.cached = null; this.receipts.clear(); }
     static resolveCoordinates(args) { return this.receipts.resolve(args, this.generation, Editor.Window.main.nativeWin); }
     static capture(args, callback) {
@@ -21,6 +31,8 @@ class EditorScreenshot {
         const key = JSON.stringify([maxWidth, format, quality, args.crop, !!args.centerViewport]);
         const respond = (data, metadata, cached, time) => args.includeMetadata
             ? { dataUrl: data, ...metadata, cached, cacheAgeMs: Math.max(0, Date.now() - time) } : data;
+        if (args.centerViewport)
+            this.invalidate();
         const generation = this.generation;
         let settled = false, restoreAttempts = 0;
         const finish = (err, data) => {
@@ -129,6 +141,7 @@ exports.EditorScreenshot = EditorScreenshot;
 EditorScreenshot.generation = 0;
 EditorScreenshot.cached = null;
 EditorScreenshot.receipts = new CaptureReceipt_1.CaptureReceipts();
+EditorScreenshot.onVisualChange = () => EditorScreenshot.invalidate();
 function isMutatingCall(name, args) {
     const alias = (0, ToolCapabilities_1.resolveToolAlias)(name, args);
     if (alias.name !== name)

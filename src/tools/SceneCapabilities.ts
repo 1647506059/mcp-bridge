@@ -27,6 +27,8 @@ export function sceneCapabilityDefinitions() {
 export function isSceneCapability(name) { return specs.some(item => item[0] === name); }
 export function sceneCapabilityReadOnly(name) { return specs.find(item => item[0] === name)?.[2]; }
 
+export class NodeResolutionError extends Error {}
+
 function sceneNodes(scene) {
     const nodes = [], stack = [{ node: scene, depth: 0 }];
     while (stack.length) {
@@ -37,12 +39,12 @@ function sceneNodes(scene) {
     return nodes;
 }
 export function resolveSceneNode(args, scene, engine, byId) {
-    const id = args.nodeId || args.uuid || args.id;
-    if (id) {
+    const id = args.nodeId ?? args.uuid ?? args.id;
+    if (id !== undefined) {
         const node = byId(id);
-        if (!node || !(node instanceof engine.Node)) throw new Error("找不到场景节点: " + id);
+        if (!node || !(node instanceof engine.Node)) throw new NodeResolutionError("NODE_NOT_FOUND: 找不到场景节点: " + id);
         let root = node; while (root.parent) root = root.parent;
-        if (root !== scene) throw new Error("节点不属于当前编辑场景");
+        if (root !== scene) throw new NodeResolutionError("NODE_NOT_FOUND: 节点不属于当前编辑场景");
         return node;
     }
     if (args.path) {

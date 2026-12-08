@@ -38,15 +38,11 @@ const START_PORT = 8200;
 const END_PORT = 8210;
 
 /** 从扫描到的实例缓存的项目物理路径，用于 db:// URL → 绝对路径 转换 */
-const configuredProjectPath = process.env.MCP_BRIDGE_PROJECT_PATH || null;
+// 工程内安装的代理默认锁定自身工程；共享安装可通过环境变量显式指定。
+const bundledProjectRoot = resolveProjectRootFromProxyDir(__dirname);
+const configuredProjectPath = process.env.MCP_BRIDGE_PROJECT_PATH || bundledProjectRoot;
 const COCOS_HOST = process.env.MCP_BRIDGE_HOST || "127.0.0.1";
 let cachedProjectPath: string | null = configuredProjectPath;
-
-/** 项目级代理：从本插件 dist 回溯工程根，便于读取 last-port */
-const bundledProjectRoot = resolveProjectRootFromProxyDir(__dirname);
-if (!cachedProjectPath && bundledProjectRoot) {
-	cachedProjectPath = bundledProjectRoot;
-}
 
 /**
  * 默认 8200–8210，再加上 MCP_BRIDGE_PORT / 项目 settings 的 last-port。
@@ -56,7 +52,7 @@ function getScanPorts(): number[] {
 	const extras: number[] = [];
 	if (COCOS_PORT) extras.push(COCOS_PORT);
 	if (globalActivePort) extras.push(globalActivePort);
-	const projectRoot = bundledProjectRoot || cachedProjectPath;
+	const projectRoot = configuredProjectPath || cachedProjectPath;
 	if (projectRoot) {
 		try {
 			const raw = fs.readFileSync(pathModule.join(projectRoot, "settings", "mcp-bridge.json"), "utf8");
@@ -268,13 +264,18 @@ async function getRoutingInstances() {
 function selectInstance(instances: Awaited<ReturnType<typeof scanActiveInstances>>, allowOffline = false) {
     if (globalActivePort !== null) {
         const selected = instances.find(instance => instance.port === globalActivePort);
-        if (selected && pathModule.resolve(selected.projectPath) !== activeProjectPath) {
+        if (selected && normalizeProjectPath(selected.projectPath) !== normalizeProjectPath(activeProjectPath)) {
             throw new Error("绑定端口的工程身份已变化，请重新 set_active_instance 后再操作");
         }
         if (selected && activeInstancePin && selected.projectContext?.expected_context !== activeInstancePin) throw new Error("EDITOR_INSTANCE_CHANGED：编辑器实例已重载，请重新 set_active_instance");
         if (!selected && !allowOffline) throw new Error("绑定的 Cocos 项目实例已离线，请等待恢复或重新绑定");
         cachedProjectPath = activeProjectPath;
         return selected || null;
+    }
+    if (configuredProjectPath) {
+        const matching = instances.filter(instance => normalizeProjectPath(instance.projectPath) === normalizeProjectPath(configuredProjectPath));
+        if (instances.length && !matching.length && !allowOffline) throw new Error("PROJECT_CONTEXT_MISMATCH：在线实例不是配置绑定的工程：" + configuredProjectPath);
+        instances = matching;
     }
     if (instances.length > 1) throw new Error("Multiple Cocos instances detected，请先 set_active_instance 指定唯一工程");
     if (instances.length === 0) {
@@ -285,7 +286,6 @@ function selectInstance(instances: Awaited<ReturnType<typeof scanActiveInstances
         }
         throw new Error("未激活任何 Cocos 项目实例，请先 set_active_instance 绑定在线工程，或显式配置 MCP_BRIDGE_PROJECT_PATH 进行离线编辑");
     }
-    if (configuredProjectPath && normalizeProjectPath(instances[0].projectPath) !== normalizeProjectPath(configuredProjectPath)) throw new Error("PROJECT_CONTEXT_MISMATCH：在线实例不是配置绑定的工程");
     cachedProjectPath = instances[0].projectPath;
     return instances[0];
 }
@@ -454,7 +454,8 @@ function handleRequest(req: any) {
             }
             queryInstance(p).then(instance => {
                 if (!instance) { sendError(id, -32000, "目标端口不是在线 Cocos 项目，原绑定保持不变"); return; }
-                const expectedPath = params.arguments.projectPath || configuredProjectPath;
+                if (configuredProjectPath && params.arguments.projectPath && normalizeProjectPath(params.arguments.projectPath) !== normalizeProjectPath(configuredProjectPath)) { sendError(id, -32000, "PROJECT_CONTEXT_MISMATCH：绑定参数不能覆盖代理的工程配置"); return; }
+                const expectedPath = configuredProjectPath || params.arguments.projectPath;
                 if (expectedPath && normalizeProjectPath(instance.projectPath) !== normalizeProjectPath(expectedPath)) { sendError(id, -32000, "PROJECT_CONTEXT_MISMATCH：端口对应工程与预期路径不符"); return; }
                 globalActivePort = p;
                 activeProjectPath = pathModule.resolve(instance.projectPath);

@@ -101,3 +101,21 @@ test('批处理失败保留原错误及部分结果，调用记录使用相同ca
   assert.equal(response.structuredContent.nextOperationIndex, 1);
   assert.ok(logs.every(log => log.includes(response.structuredContent.callId)));
 });
+
+test('失效节点恢复动作穿透HTTP并进入MCP结构化结果', () => {
+  let response;
+  const packet = { code: 'NODE_NOT_FOUND', executed: false, retrySafe: false, editState: { sceneContext: 'current' },
+    recovery: { tool: 'get_scene_hierarchy', arguments: { depth: 2 } } };
+  const { McpRouter } = loadSource('core/McpRouter.ts', {}, {
+    './Logger': { Logger: { mcp() {}, error() {} } },
+    './CommandQueue': { CommandQueue: { getLength: () => 0, enqueue(fn) { fn(() => {}); return Promise.resolve(); } } },
+    '../tools/ToolDispatcher': { ToolDispatcher: { handleMcpCall(n, a, cb) { cb('NODE_NOT_FOUND', packet); } } },
+    '../tools/ToolRegistry': {}, './McpWrappers': {}, './HttpServer': {}, '../IpcManager': {},
+  });
+  McpRouter.handleRequest({ url: scopedToolUrl, bodyString: '{"name":"get_scene_hierarchy","arguments":{}}' }, {
+    writeHead() {}, end: text => response = JSON.parse(text),
+  });
+  assert.equal(response.isError, true); assert.equal(response.structuredContent.errorCode, 'NODE_NOT_FOUND');
+  assert.equal(response.structuredContent.executed, false); assert.equal(response.structuredContent.recovery.tool, 'get_scene_hierarchy');
+  assert.equal(JSON.parse(response.content[1].text).editState.sceneContext, 'current');
+});

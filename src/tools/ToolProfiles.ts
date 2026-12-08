@@ -5,7 +5,7 @@ const UI_TOOLS = new Set([
     "get_selected_node", "set_node_name", "save_scene", "save_prefab", "close_prefab", "get_scene_hierarchy",
     "update_node_transform", "create_scene", "create_prefab", "open_scene", "open_prefab", "create_node", "manage_components", "manage_undo",
     "batch_execute", "manage_editor", "find_gameobjects", "find_references", "get_project_info", "read_console",
-    "capture_editor_screenshot", "resolve_capture_coordinates", "inspect_asset_dependencies", "manage_asset", "check_asset_ready", "button_events", "validate_prefab", "run_script_diagnostics"
+    "capture_editor_screenshot", "resolve_capture_coordinates", "inspect_asset_dependencies", "inspect_ui_assets", "manage_asset", "check_asset_ready", "button_events", "validate_prefab", "run_script_diagnostics"
 ]);
 const CONNECTION_TOOLS = new Set(["get_active_instances", "set_active_instance"]);
 

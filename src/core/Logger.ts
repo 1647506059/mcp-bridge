@@ -82,6 +82,7 @@ export class Logger {
 		while (Logger.logBuffer.length > 2000 || Logger.bufferBytes > Logger.MAX_BYTES) {
 			const removed = Logger.logBuffer.shift(); Logger.bufferBytes -= Buffer.byteLength(removed.content) + 100;
 		}
+		return entry;
 	}
 
 	/**
@@ -137,16 +138,15 @@ export class Logger {
 	 */
 	public static log(type: 'info' | 'success' | 'warn' | 'error' | 'mcp', message: string) {
 		message = truncateLogText(String(message));
-		const logEntry = {
+		const logEntry = Logger.remember({
 			time: Logger.formatLocalTimeWithOffset(),
 			type: type,
 			content: message,
-		};
-		Logger.remember(logEntry);
+		});
 
 		if (typeof Editor !== "undefined" && Editor && Editor.Ipc) {
 			try {
-				Editor.Ipc.sendToPanel("mcp-bridge", "mcp-bridge:on-log", logEntry);
+				Editor.Ipc.sendToPanel("mcp-bridge.logs", "mcp-bridge:on-log", logEntry);
 			} catch (_e) {
 				// 面板未打开时忽略此错误
 			}
@@ -189,6 +189,9 @@ export class Logger {
 	public static clearLogs() {
 		Logger.logBuffer = [];
 		Logger.bufferBytes = 0;
+		if (typeof Editor !== "undefined" && Editor?.Ipc) {
+			try { Editor.Ipc.sendToPanel("mcp-bridge.logs", "mcp-bridge:on-logs-cleared"); } catch (_e) {}
+		}
 		Logger.info("日志已清理");
 	}
 }

@@ -7,7 +7,7 @@ const { test } = require('node:test');
 const http = require('node:http');
 
 function startProxy(t, env = {}) {
-  const child = spawn(process.execPath, [path.join(__dirname, '../dist/mcp-proxy.js')], { stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env, ...env } });
+  const child = spawn(process.execPath, [path.join(__dirname, '../dist/mcp-proxy.js')], { stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env, MCP_BRIDGE_PROJECT_PATH: path.resolve(__dirname, '..'), ...env } });
   const pending = new Map();
   const notifications = [];
   const lines = createInterface({ input: child.stdout });

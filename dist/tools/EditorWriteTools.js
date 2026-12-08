@@ -38,6 +38,7 @@ const CommandQueue_1 = require("../core/CommandQueue");
 const fs = __importStar(require("fs"));
 const crypto = __importStar(require("crypto"));
 const AssetUrl_1 = require("../utils/AssetUrl");
+const AssetPatcher_1 = require("../utils/AssetPatcher");
 /** 保留编辑器原有写入路径，只在完成回执/读回后交还执行权。 */
 class EditorWriteTools {
     /** 单文件与批量入口共用监听屏障，避免后台快照重复提交已经删除的资源。 */
@@ -46,7 +47,7 @@ class EditorWriteTools {
     }
     static deleteAssets(requested, callback) {
         const db = Editor.assetdb;
-        let urls, files, restoreWatch;
+        let urls, files;
         try {
             if (!Array.isArray(requested) || !requested.length || requested.length > 500)
                 throw new Error("删除路径数量必须为 1–500");
@@ -65,8 +66,43 @@ class EditorWriteTools {
                     throw new Error("资源路径无效: " + url);
                 return file;
             });
+        }
+        catch (error) {
+            callback(error);
+            return;
+        }
+        EditorWriteTools.withAssetWatchPaused("资源删除", (done, reported) => {
+            let replied = false;
+            const pollDeleted = () => {
+                try {
+                    if (urls.every((url, index) => !db.exists(url) && !fs.existsSync(files[index]) && !fs.existsSync(files[index] + ".meta"))) {
+                        return done(null, { deleted: urls });
+                    }
+                }
+                catch (error) {
+                    done(error);
+                    return;
+                }
+                setTimeout(pollDeleted, reported() ? 500 : 30);
+            };
+            db.delete(urls, error => {
+                if (replied)
+                    return;
+                replied = true;
+                if (error)
+                    done(error);
+                else
+                    pollDeleted();
+            });
+        }, callback);
+    }
+    /** 移动与删除共用屏障：watch-off 的完成状态才证明旧快照已提交并清除。 */
+    static withAssetWatchPaused(label, operation, callback) {
+        const db = Editor.assetdb;
+        let restoreWatch;
+        try {
             if (typeof db.getWatchState !== "function" || typeof db.watchOFF !== "function" || typeof db.watchON !== "function") {
-                throw new Error("当前 AssetDB 不支持监听状态屏障，未执行删除");
+                throw new Error("当前 AssetDB 不支持监听状态屏障，未执行" + label);
             }
             const state = db.getWatchState();
             if (!["watch-on", "watch-off", "watch-starting", "watch-stopping"].includes(state))
@@ -78,7 +114,7 @@ class EditorWriteTools {
             return;
         }
         const release = CommandQueue_1.CommandQueue.trackEditorOperation();
-        let finished = false, reported = false, pollTimer, deletionError = null, deleteReplied = false;
+        let finished = false, reported = false, pollTimer, operationError = null, operationResult, restoring = false;
         const finish = error => {
             if (finished)
                 return;
@@ -88,7 +124,7 @@ class EditorWriteTools {
             try {
                 if (!reported) {
                     reported = true;
-                    callback(error, error ? undefined : { deleted: urls });
+                    callback(error, operationResult);
                 }
             }
             finally {
@@ -97,8 +133,8 @@ class EditorWriteTools {
         };
         const deadline = setTimeout(() => {
             reported = true;
-            CommandQueue_1.CommandQueue.blockPending("资源删除或监听恢复尚未确认，请等待完成或重载插件，不能直接重试");
-            callback("资源删除超时，数据库/磁盘/监听完成状态未知: " + urls.join(", "));
+            CommandQueue_1.CommandQueue.blockPending(label + "或监听恢复尚未确认，请等待完成或重载插件，不能直接重试");
+            callback(label + "超时，数据库/磁盘/监听完成状态未知，禁止直接重放");
         }, 30000);
         const later = poll => { pollTimer = setTimeout(poll, reported ? 500 : 30); };
         const pollRestored = () => {
@@ -106,15 +142,19 @@ class EditorWriteTools {
                 return;
             try {
                 if (!restoreWatch || db.getWatchState() === "watch-on")
-                    return finish(deletionError);
+                    return finish(operationError);
             }
             catch (error) {
                 return finish(error);
             }
             later(pollRestored);
         };
-        const restore = error => {
-            deletionError = error;
+        const restore = (error, result) => {
+            if (restoring)
+                return;
+            restoring = true;
+            operationError = error;
+            operationResult = result;
             try {
                 if (restoreWatch)
                     db.watchON();
@@ -124,18 +164,6 @@ class EditorWriteTools {
                 finish(new Error(`${error ? String(error) + "; " : ""}资源监听恢复失败: ${failure.message || failure}`));
             }
         };
-        const pollDeleted = () => {
-            if (finished)
-                return;
-            try {
-                if (urls.every((url, index) => !db.exists(url) && !fs.existsSync(files[index]) && !fs.existsSync(files[index] + ".meta")))
-                    return restore(null);
-            }
-            catch (error) {
-                return restore(error);
-            }
-            later(pollDeleted);
-        };
         const pollPaused = () => {
             if (finished)
                 return;
@@ -144,18 +172,9 @@ class EditorWriteTools {
                     later(pollPaused);
                     return;
                 }
-                // 排队等待监听停止期间超时，不得在迟到回执后继续发出删除。
                 if (reported)
-                    return restore(new Error("监听暂停超时，未执行删除"));
-                db.delete(urls, error => {
-                    if (deleteReplied)
-                        return;
-                    deleteReplied = true;
-                    if (error)
-                        restore(error);
-                    else
-                        pollDeleted();
-                });
+                    return restore(new Error("监听暂停超时，未执行" + label));
+                operation(restore, () => reported);
             }
             catch (error) {
                 restore(error);
@@ -170,13 +189,89 @@ class EditorWriteTools {
             restore(error);
         }
     }
+    static moveAsset(source, target, callback) {
+        const db = Editor.assetdb;
+        let sourceFile, targetFile, uuid, caseOnly;
+        const conflict = () => !caseOnly && (db.exists(target) || fs.existsSync(targetFile) || fs.existsSync(targetFile + ".meta"));
+        const refused = () => ({ code: "ASSET_DESTINATION_EXISTS", executed: false, retrySafe: false, source, target,
+            recovery: { tool: "check_asset_ready", arguments: { target }, instruction: "核对目标资源后另选路径或显式处理冲突，禁止原样重试或覆盖。" } });
+        try {
+            (0, AssetUrl_1.validateAssetUrl)(source);
+            (0, AssetUrl_1.validateAssetUrl)(target);
+            if ((0, AssetUrl_1.isAssetRoot)(source) || (0, AssetUrl_1.isAssetRoot)(target))
+                throw new Error("不允许移动资源根目录");
+            if (target.startsWith(source + "/"))
+                throw new Error("不允许将资源移入自身子目录");
+            if (!db.exists(source))
+                throw new Error("源资源不存在: " + source);
+            sourceFile = db.urlToFspath(source);
+            targetFile = db.urlToFspath(target);
+            uuid = db.urlToUuid(source);
+            if (!sourceFile || !targetFile || !uuid || !fs.existsSync(sourceFile))
+                throw new Error("源资源或目标路径尚未就绪");
+            if (source === target)
+                return callback(null, "资源路径未变化: " + target);
+            caseOnly = process.platform === "win32" && sourceFile.toLowerCase() === targetFile.toLowerCase();
+            if (conflict())
+                return callback(new Error("ASSET_DESTINATION_EXISTS: 目标已存在: " + target), refused());
+        }
+        catch (error) {
+            callback(error);
+            return;
+        }
+        EditorWriteTools.withAssetWatchPaused("资源移动", (done, reported) => {
+            const move = () => {
+                try {
+                    if (reported())
+                        return done(new Error("准备目录超时，未执行资源移动"));
+                    if (conflict())
+                        return done(new Error("ASSET_DESTINATION_EXISTS: 目标已存在: " + target), refused());
+                    if (db.urlToUuid(source) !== uuid)
+                        return done(new Error("源资源身份已变化，未执行移动"));
+                    let replied = false;
+                    db.move(source, target, error => {
+                        if (replied)
+                            return;
+                        replied = true;
+                        if (error)
+                            return done(error);
+                        const poll = () => {
+                            try {
+                                if (db.urlToUuid(target) === uuid && (caseOnly || !db.exists(source)) &&
+                                    fs.existsSync(targetFile) && fs.existsSync(targetFile + ".meta") &&
+                                    (caseOnly || (!fs.existsSync(sourceFile) && !fs.existsSync(sourceFile + ".meta")))) {
+                                    return done(null, "资源已移动到: " + target);
+                                }
+                            }
+                            catch (failure) {
+                                done(failure);
+                                return;
+                            }
+                            setTimeout(poll, reported() ? 500 : 30);
+                        };
+                        poll();
+                    });
+                }
+                catch (error) {
+                    done(error);
+                }
+            };
+            const parent = target.slice(0, target.lastIndexOf("/"));
+            if (db.exists(parent))
+                move();
+            else
+                AssetPatcher_1.AssetPatcher.safeCreateDirectory(parent, error => error ? done(error) : move());
+        }, callback);
+    }
     static updatePrefab(args, callback) {
         const url = args.path, uuid = Editor.assetdb.urlToUuid(url);
         if (!args.nodeId || !uuid)
             return callback("更新预制体需要有效 nodeId 和已存在的目标资源");
-        CommandQueue_1.CommandQueue.callSceneScriptWithTimeout("mcp-bridge", "get-prefab-update-state", { nodeId: args.nodeId }, (err, state) => {
+        CommandQueue_1.CommandQueue.callSceneScriptWithTimeout("mcp-bridge", "get-prefab-update-state", {
+            nodeId: args.nodeId, expected_scene_context: args.expected_scene_context
+        }, (err, state) => {
             if (err)
-                return callback(err);
+                return callback(err, state);
             if (!state || state.rootId !== args.nodeId || state.assetUuid !== uuid) {
                 return callback("节点必须是目标预制体的根实例，不能覆盖其他预制体或使用未关联的普通节点");
             }
@@ -185,9 +280,11 @@ class EditorWriteTools {
             if (state.mode === "prefab") {
                 if (state.activePrefabUuid !== uuid)
                     return callback("当前打开的预制体与目标不一致");
-                CommandQueue_1.CommandQueue.callSceneScriptWithTimeout("mcp-bridge", "save-prefab", {}, saveErr => {
+                CommandQueue_1.CommandQueue.callSceneScriptWithTimeout("mcp-bridge", "save-prefab", {
+                    expected_scene_context: state.sceneContext
+                }, (saveErr, reply) => {
                     if (saveErr)
-                        return callback(saveErr);
+                        return callback(saveErr, reply);
                     EditorWriteTools.refreshAfterWrite(url, callback);
                 });
                 return;

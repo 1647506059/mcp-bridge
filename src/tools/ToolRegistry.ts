@@ -1,9 +1,14 @@
 // @ts-nocheck
 import { capabilityMetadata, granularTools } from "./ToolCapabilities";
 import { scriptToolDefinitions } from "./ScriptExecution";
-import { sceneCapabilityDefinitions } from "./SceneCapabilities";
+import { sceneCapabilityDefinitions, isSceneCapability } from "./SceneCapabilities";
 import { projectFileDefinitions } from "./ProjectFiles";
 import { editorCapabilityDefinitions } from "./EditorCapabilities";
+function uiAssetInsets() {
+    const required = ["top", "bottom", "left", "right"];
+    return { type: "object", properties: Object.fromEntries(required.map(side => [side, { type: "integer", minimum: 0 }])), required };
+}
+
 export const getToolsList = (): any[] => {
 	const globalPrecautions =
 		"【AI 安全守则】: 1. 执行任何写操作前必须先通过 get_scene_hierarchy 或 manage_components(get) 验证主体存在。 2. 严禁基于假设盲目猜测属性名。 3. 资源属性（如 cc.Prefab）必须通过 UUID 进行赋值。 4. 严禁频繁刷新全局资源 (refresh_editor)，必须通过 properties.path 指定具体修改的文件或目录以防止编辑器长期卡死。";
@@ -54,7 +59,7 @@ export const getToolsList = (): any[] => {
 		},
 		{
 			name: "get_scene_hierarchy",
-			description: `获取当前场景的节点树结构（包含 UUID、名称、子节点数）。若要查询节点组件详情等，请使用 manage_components。`,
+            description: `获取当前场景的节点树结构（包含 UUID、名称、子节点数和 editState.sceneContext）。打开/关闭预制体或切换场景后必须丢弃旧节点 ID，先不带 nodeId 重新查询。查询失败须停止后续依赖调用。`,
 			inputSchema: {
 				type: "object",
 				properties: {
@@ -118,7 +123,7 @@ export const getToolsList = (): any[] => {
 		},
 		{
 			name: "open_scene",
-			description: `打开场景文件。注意：这是一个异步且耗时的操作，打开后请等待几秒。重要：如果是新创建或空的场景，请务必先创建并初始化基础节点（Canvas/Camera）。`,
+            description: `打开场景并等待目标根节点就绪。目标已经打开时返回 alreadyOpen:true，继续使用当前实例；需重开时先切换到另一场景。切换时丢弃旧节点 ID，从回执的 sceneContext 和当前层级重新定位。uuid 是资源 UUID。`,
 			inputSchema: {
 				type: "object",
 				properties: {
@@ -132,7 +137,7 @@ export const getToolsList = (): any[] => {
 		},
 		{
 			name: "open_prefab",
-			description: `在编辑器中打开预制体文件进入编辑模式。注意：这是一个异步操作，打开后请等待几秒。`,
+            description: `打开预制体并等待目标根节点就绪。目标已经打开时返回 alreadyOpen:true；需重开时先保存并 close_prefab，再 open_prefab。关开后丢弃旧节点 ID，按新的 sceneContext 与层级重新定位。uuid 是资源 UUID，rootNodeId 是当前实例节点 ID。`,
 			inputSchema: {
 				type: "object",
 				properties: {
@@ -647,9 +652,22 @@ export const getToolsList = (): any[] => {
         },
         {
             name: "inspect_asset_dependencies",
-            description: "只读检查当前 assets 中 prefab/fire/anim/mtl/json 的序列化 __uuid__ 依赖，返回引用位置、UUID、AssetDB URL 和缺失项；complete:false 不能作为校验通过，不验证运行时动态加载或资源分包规则。",
+            description: "只读检查 prefab/fire/anim/mtl/json 的序列化 UUID 依赖。按 nextOffset 和 sourceSha256 续页，missingCount 是本页数量。每个 UUID 最多返回 10 个位置，并标记总位置数及截断。complete:false 时须核对全部页。",
             inputSchema: { type: "object", properties: { target: { type: "string", description: "资源 UUID 或 db://assets/ 文件 URL" },
-                limit: { type: "integer", minimum: 1, maximum: 2000, description: "检查不同依赖的上限，默认500" } }, required: ["target"] }
+                limit: { type: "integer", minimum: 1, maximum: 2000, description: "每页不同 UUID 数，默认 500" },
+                offset: { type: "integer", minimum: 0, maximum: 100000 },
+                sourceSha256: { type: "string", description: "续页时传前一页的源文件 SHA-256，检测分页期间的变更" } }, required: ["target"] }
+        },
+        {
+            name: "inspect_ui_assets",
+            description: "只读预检 Creator 2.4 独立 PNG 切图，逐项返回 SpriteFrame 导入身份、裁切和九宫格元数据、按导入阈值实测的 PNG 透明留边及问题。只接受当前 assets 下的源 PNG。",
+            inputSchema: { type: "object", properties: {
+                entries: { type: "array", minItems: 1, maxItems: 50, items: { type: "object", properties: {
+                    path: { type: "string", description: "源 PNG 的 db://assets/ URL" },
+                    frameUuid: { type: "string", description: "期望的 SpriteFrame 子资源 UUID；当源图有多个帧时必填" },
+                    border: uiAssetInsets(), padding: uiAssetInsets()
+                }, required: ["path"] } }
+            }, required: ["entries"] }
         },
 		{
 			name: "find_references",
@@ -771,7 +789,12 @@ export const getToolsList = (): any[] => {
 			}
 		}
 	];
+    const guarded = new Set(["get_scene_hierarchy", "manage_components", "update_node_transform", "create_node", "create_prefab",
+        "prefab_management", "button_events", "manage_animation", "save_scene", "save_prefab", "close_prefab", "batch_execute"]);
     return [...base, ...granularTools(base), ...scriptToolDefinitions(), ...sceneCapabilityDefinitions(), ...projectFileDefinitions(), ...editorCapabilityDefinitions()]
         .map(tool => capabilityMetadata({ ...tool, inputSchema: { ...tool.inputSchema,
-        properties: { ...tool.inputSchema.properties, expected_context: { type: "string", description: "独立核对项目后取得的实例凭证；编辑器重载后须重新绑定" } } } }));
+        properties: { ...tool.inputSchema.properties, expected_context: { type: "string", description: "独立核对项目后取得的实例凭证；编辑器重载后须重新绑定" },
+            ...(guarded.has(tool.aliasFor || tool.name) || isSceneCapability(tool.name) ? {
+                expected_scene_context: { type: "string", description: "使用最近打开回执的 sceneContext 或层级的 editState.sceneContext；变化时拒绝执行，须重新定位节点，禁止盲目重试" }
+            } : {}) } } }));
 };

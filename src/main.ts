@@ -1,5 +1,6 @@
 import { BuildJobs } from "./core/BuildJobs";
 import { EditorInput } from "./tools/EditorInput";
+import { EditorScreenshot } from "./tools/EditorScreenshot";
 import { HttpServer } from './core/HttpServer';
 import { McpRouter } from './core/McpRouter';
 import { Logger } from './core/Logger';
@@ -14,6 +15,7 @@ import { openPanelMenu } from './panel/MenuActions';
 declare const Editor: any;
 let autoStartTimer: any;
 let loaded = false;
+let stopObservingVisualChanges: () => void;
 
 export = {
     'scene-script': 'scene-script.js',
@@ -57,6 +59,8 @@ export = {
 	},
     load() {
         loaded = true; clearTimeout(autoStartTimer);
+        stopObservingVisualChanges?.();
+        stopObservingVisualChanges = EditorScreenshot.observeChanges(require("electron").ipcMain);
         Logger.info('MCP Bridge Plugin Loaded');
         try {
             const os = require("os");
@@ -79,6 +83,7 @@ export = {
         }
     },
     unload() {
+        stopObservingVisualChanges?.();
         EditorInput.shutdown();
         loaded = false; clearTimeout(autoStartTimer);
         this.stopServer();
@@ -149,9 +154,11 @@ export = {
 				this.startServer(port);
 			}
 		},
+		"get-logs"(event) {
+			event.reply(null, Logger.getLogs());
+		},
 		"clear-logs"() {
 			Logger.clearLogs();
-			Logger.info("日志已清理");
 		},
 
 		// 修改场景中的节点（需要通过 scene-script）
@@ -336,8 +343,10 @@ export = {
 			try {
 				const { injectMcpConfig } = require('./McpConfigurator');
 				const log = injectMcpConfig(clientId === -1 ? undefined : clientId);
+				Logger.success("MCP 配置结果:\n" + log);
 				if (event.reply) event.reply(null, log);
 			} catch (e) {
+				Logger.error("MCP 配置失败: " + e.message);
 				if (event.reply) event.reply(new Error("写入报错: " + e.message));
 			}
 		},

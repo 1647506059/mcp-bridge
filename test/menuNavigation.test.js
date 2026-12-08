@@ -24,24 +24,29 @@ function fixture() {
     menuElements: { tabMain: 'main-tab', panelMain: 'main-page', tabConfig: 'config-tab', panelConfig: 'config-page' },
     switchMenuTab(tab, page) { this.visible = page; },
     menuServerReady: Promise.resolve(true), menuDashboardReady: Promise.resolve(true), menuToolsReady: Promise.resolve(true),
+    logsReady: Promise.resolve(true), logsClosed: false,
     fetchMcpClients: () => Promise.resolve(true), dashboardClosed: false,
   };
   return { panel, node: id => nodes.get('#' + id) };
 }
 
-test('顶部菜单的每个选项都有唯一操作与真实面板控件，分属工具链和设置', () => {
+test('顶部菜单的每个选项都有唯一操作与真实面板控件，日志使用独立窗口', () => {
   const root = path.join(__dirname, '..');
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
   const html = fs.readFileSync(path.join(root, 'panel/index.html'), 'utf8');
+  const logsHtml = fs.readFileSync(path.join(root, 'panel/logs.html'), 'utf8');
   const entries = Object.entries(pkg['main-menu']).filter(([, item]) => item.message === 'mcp-bridge:menu-action');
   assert.equal(entries.length, Object.keys(PANEL_MENU_ACTIONS).length);
   assert.equal(new Set(entries.map(([, item]) => item.params[0])).size, entries.length);
   for (const [label, item] of entries) {
-    assert.match(label, /^MCP 桥接器\/(工具链|设置)\/[^/]+$/);
+    assert.match(label, /^MCP 桥接器\/(?:(工具链|设置)\/[^/]+|打开日志窗口)$/);
     const action = PANEL_MENU_ACTIONS[item.params[0]];
     assert.ok(action, label);
-    assert.ok(html.includes('id="' + action.target + '"'), label);
+    assert.ok((action.page === 'logs' ? logsHtml : html).includes('id="' + action.target + '"'), label);
   }
+  assert.equal(pkg['panel.logs'].type, 'dockable');
+  assert.equal(pkg.panel.main, 'dist/panel/index.js');
+  assert.equal(html.includes('id="logConsole"'), false);
 });
 
 test('主进程菜单通过 Panel.open 的 run 参数传递操作，首次打开与已打开共用入口', () => {
@@ -56,17 +61,27 @@ test('主进程菜单通过 Panel.open 的 run 参数传递操作，首次打开
   assert.equal(opened[1][1].menuAction, 'toolchain');
   assert.throws(() => openPanelMenu(Editor, '__proto__'), /未知/);
   assert.equal(opened.length, 2);
+  for (const name of ['logs', 'copy-logs', 'clear-logs']) openPanelMenu(Editor, name);
+  assert.ok(opened.slice(2).every(args => args[0] === 'mcp-bridge.logs'));
 });
 
-test('输入项跳到正确分页并定位控件；日志入口会展开折叠栏', async () => {
+test('输入项跳到正确分页，日志操作等待独立窗口就绪', async () => {
   const s = fixture();
   await runPanelMenu(s.panel, 'screenshot-width');
   assert.equal(s.panel.visible, 'config-page');
   assert.equal(s.node('screenshotWidthInput').focused, true);
   assert.equal(s.node('screenshotWidthInput').clicks, 0);
-  await runPanelMenu(s.panel, 'logs');
-  assert.equal(s.panel.visible, 'main-page');
-  assert.equal(s.node('logConsole').parentElement.open, true);
+  let complete;
+  s.panel.logsReady = new Promise(resolve => { complete = resolve; });
+  const pending = runPanelMenu(s.panel, 'copy-logs');
+  await Promise.resolve();
+  assert.equal(s.node('btnCopy').clicks, 0);
+  complete(true); await pending;
+  assert.equal(s.panel.visible, 'config-page');
+  assert.equal(s.node('btnCopy').clicks, 1);
+  s.panel.logsClosed = true;
+  await runPanelMenu(s.panel, 'clear-logs');
+  assert.equal(s.node('btnClear').clicks, 0);
 });
 
 test('预设未读完时不保存，读取完成后只触发一次现有保存操作', async () => {

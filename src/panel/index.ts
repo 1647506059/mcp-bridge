@@ -27,15 +27,6 @@ Editor.Panel.extend({
 	 */
 	messages: {
 		/**
-		 * 接收并渲染日志
-		 * @param {Object} event IPC 事件对象
-		 * @param {Object} log 日志数据
-		 */
-		"mcp-bridge:on-log"(event, log) {
-			this.renderLog(log);
-		},
-
-		/**
 		 * 服务器状态变更通知
 		 * @param {Object} event IPC 事件对象
 		 * @param {Object} config 服务器配置
@@ -80,6 +71,7 @@ Editor.Panel.extend({
 		this.menuDashboardReady = new Promise(resolve => { this.resolveMenuDashboardReady = resolve; });
 		clearInterval(this.dashboardTimer);
 		const root = (this as any).shadowRoot;
+		root.querySelector("#btnOpenLogs").addEventListener("click", () => Editor.Ipc.sendToMain("mcp-bridge:menu-action", "logs"));
         root.querySelector("#btnApplyHost").addEventListener("click", () => {
             const button = root.querySelector("#btnApplyHost"); button.disabled = true;
             Editor.Ipc.sendToMain("mcp-bridge:apply-host", root.querySelector("#hostInput").value, (err, config) => {
@@ -136,7 +128,6 @@ Editor.Panel.extend({
 			port: root.querySelector("#portInput"),
 			btnToggle: root.querySelector("#btnToggle"),
 			autoStart: root.querySelector("#autoStartCheck"),
-			logView: root.querySelector("#logConsole"),
 			tabMain: root.querySelector("#tabMain"),
 			tabConfig: root.querySelector("#tabConfig"),
 			panelMain: root.querySelector("#panelMain"),
@@ -174,8 +165,6 @@ Editor.Panel.extend({
 					if (widthInput) widthInput.value = data.screenshotMaxWidth !== undefined ? data.screenshotMaxWidth : 1280;
 					if (throttleInput) throttleInput.value = data.screenshotThrottle !== undefined ? data.screenshotThrottle : 1500;
 
-					els.logView.innerHTML = "";
-					data.logs.forEach((l) => this.renderLog(l));
 				}
 				resolve(!!data && !err);
 			});
@@ -208,16 +197,6 @@ Editor.Panel.extend({
 			const port = Number(els.port.value);
 			if (!Number.isInteger(port) || port < 1 || port > 65535) { notice("端口必须为 1–65535 的整数", true); return; }
 			Editor.Ipc.sendToMain("mcp-bridge:toggle-server", port);
- 		});
- 
- 		root.querySelector("#btnClear").addEventListener("click", () => {
- 			els.logView.innerHTML = "";
- 			Editor.Ipc.sendToMain("mcp-bridge:clear-logs");
- 		});
- 
- 		root.querySelector("#btnCopy").addEventListener("click", () => {
- 			require("electron").clipboard.writeText(els.logView.innerText);
- 			Editor.success("日志已复制到剪贴板");
  		});
  
  		els.autoStart.addEventListener("change", (e) => {
@@ -505,53 +484,9 @@ Editor.Panel.extend({
 	injectMcpConfig(clientId, els) {
 		els.mcpConfigStatus.innerHTML += "<br><span style='color:#1976d2'>正在注入配置...</span>";
 		Editor.Ipc.sendToMain("mcp-bridge:mcp-inject-client", clientId, (err, log) => {
-			if (err) {
-				this.renderLog({
-					type: "error",
-					time: new Date().toLocaleTimeString(),
-					content: "配置失败: " + err.message,
-				});
-			} else {
-				this.renderLog({
-					type: "success",
-					time: new Date().toLocaleTimeString(),
-					content: "MCP 配置结果:\n" + log,
-				});
-			}
-			// 回到主页以便查看日志
-			if (els.tabMain) {
-				els.tabMain.dispatchEvent(new Event("click"));
-			}
-			// 重新刷新下数据，但由于刚才跳到了主页所以下次回配置页时会刷新。
+			els.mcpConfigStatus.textContent = err ? "配置失败: " + String(err.message || err) : "MCP 配置结果:\n" + log;
 			setTimeout(() => this.fetchMcpClients(els), 500);
 		});
-	},
-
-	/**
-	 * 将日志条目渲染至面板控制台
-	 * @param {Object} log 日志对象
-	 */
-	renderLog(log: any) {
-		const view = (this as any).shadowRoot.querySelector("#logConsole") as HTMLElement;
-		if (!view) return;
-		// 限制面板日志 DOM 节点数量，防止长时间运行后面板卡顿
-		while (view.childNodes.length > 1000) {
-			view.removeChild(view.firstChild);
-		}
-		const atBottom = view.scrollHeight - view.scrollTop <= view.clientHeight + 50;
-		const el = document.createElement("div");
-		el.className = `log-item ${log.type}`;
-		// 使用 textContent 代替 innerHTML 防止 XSS 注入
-		const timeSpan = document.createElement("span");
-		timeSpan.className = "time";
-		timeSpan.textContent = log.time;
-		const msgSpan = document.createElement("span");
-		msgSpan.className = "msg";
-		msgSpan.textContent = log.content;
-		el.appendChild(timeSpan);
-		el.appendChild(msgSpan);
-		view.appendChild(el);
-		if (atBottom) view.scrollTop = view.scrollHeight;
 	},
 
 	/**

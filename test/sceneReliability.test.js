@@ -110,3 +110,59 @@ test('层级截断提供可继续的 child query，子节点变化后拒绝旧�
   const next = get(first[1].nextChildrenQuery); assert.equal(next[1].children[0].name, 'B');
   s.scene.children.pop(); assert.match(get(first[1].nextChildrenQuery)[0].message, /变化/);
 });
+
+test('编辑会话在同一场景内稳定，同 UUID 的场景重建后失效并阻止旧会话写入', async () => {
+  const s = fixture(); let first;
+  s.api['get-edit-state']({ reply: (err, value) => { assert.equal(err, null); first = value; } });
+  assert.equal(typeof first.sceneContext, 'string');
+  s.api['get-edit-state']({ reply: (err, value) => assert.equal(value.sceneContext, first.sceneContext) });
+  const replacement = new s.cc.Node('Scene'); replacement.uuid = s.scene.uuid;
+  s.cc.director.getScene = () => replacement;
+  await s.api['manage-components'](s.event, { action: 'update', nodeId: 'target', componentId: 'component',
+    properties: { string: 'should-not-write' }, expected_scene_context: first.sceneContext });
+  assert.equal(s.comp.string, ''); assert.match(s.replies[0][0].message, /SCENE_CONTEXT_CHANGED/);
+  assert.equal(s.replies[0][1].code, 'SCENE_CONTEXT_CHANGED'); assert.equal(s.replies[0][1].executed, false);
+  assert.notEqual(s.replies[0][1].editState.sceneContext, first.sceneContext);
+});
+
+test('重新打开相同预制体时，即使 UUID 相同也生成新会话并返回真实根节点', () => {
+  const s = fixture();
+  const root = new s.cc.Node('Prefab'); root._prefab = { asset: { _uuid: 'prefab-asset' } }; s.scene.children.push(root);
+  const read = () => { let state; s.api['get-edit-state']({ reply: (err, value) => state = value }); return state; };
+  const first = read(); assert.equal(first.rootNodeId, root.uuid); assert.equal(first.prefabUuid, 'prefab-asset');
+  const next = new s.cc.Node('Prefab'); next.uuid = root.uuid; next._prefab = root._prefab; s.scene.children[0] = next;
+  assert.notEqual(read().sceneContext, first.sceneContext);
+});
+
+test('失效节点返回可执行的重新定位提示，查询失败不回退成整个场景', async () => {
+  const s = fixture();
+  s.api['get-hierarchy'](s.event, { nodeId: 'expired', depth: 1 });
+  await s.api['manage-components'](s.event, { action: 'get', nodeId: 'expired' });
+  for (const [err, result] of s.replies) {
+    assert.match(err.message, /NODE_NOT_FOUND/); assert.equal(result.code, 'NODE_NOT_FOUND');
+    assert.equal(result.executed, false); assert.equal(result.recovery.tool, 'get_scene_hierarchy');
+    assert.equal(result.recovery.arguments.nodeId, undefined); assert.ok(result.editState.sceneContext);
+  }
+});
+
+test('当前会话允许查询并回传同一凭证，批处理找不到节点后停止依赖写入', async () => {
+  const s = fixture(); let state, hierarchy;
+  s.api['get-edit-state']({ reply: (err, value) => state = value });
+  s.api['get-hierarchy']({ reply: (err, value) => { assert.equal(err, null); hierarchy = value; } }, { depth: 1, expected_scene_context: state.sceneContext });
+  assert.equal(hierarchy.editState.sceneContext, state.sceneContext);
+  s.api['execute-scene-batch'](s.event, { expected_scene_context: state.sceneContext, operations: [
+    { tool: 'get_scene_hierarchy', params: { nodeId: 'expired', depth: 1 } },
+    { tool: 'manage_components', params: { action: 'update', nodeId: 'target', componentId: 'component', properties: { string: 'should-not-write' } } },
+  ] });
+  await new Promise(setImmediate);
+  assert.equal(s.comp.string, ''); assert.match(String(s.replies[0][0]), /后续未执行/);
+  assert.equal(s.replies[0][1].length, 1); assert.equal(s.replies[0][1][0].result.code, 'NODE_NOT_FOUND');
+});
+
+test('节点按路径解析时也校验会话，普通脚本错误不误报成未执行', async () => {
+  const s = fixture();
+  await s.api['execute-capability'](s.event, { tool: 'resolve_node', args: { path: 'Target', expected_scene_context: 'stale' } });
+  assert.equal(s.replies[0][1].code, 'SCENE_CONTEXT_CHANGED');
+  await s.api['execute-javascript'](s.event, { code: 'throw new Error("NODE_NOT_FOUND");' });
+  assert.equal(s.replies[1][1].executed, undefined);
+});

@@ -1,0 +1,22 @@
+:host { display:flex; height:100%; overflow:hidden; background:#242424; color:#d5d5d5; font-size:12px; }
+.logs-window { display:flex; flex-direction:column; width:100%; min-width:0; height:100%; }
+.toolbar { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:10px; border-bottom:1px solid #414141; }
+button, select, input[type="search"] { box-sizing:border-box; border:1px solid #505050; border-radius:3px; background:#303030; color:#ddd; padding:5px 9px; font:inherit; }
+button { cursor:pointer; }
+button:hover { background:#414141; }
+button:focus, select:focus, input:focus { outline:1px solid #82b5d6; }
+#logSearch { flex:1; min-width:120px; }
+.toolbar label { display:flex; align-items:center; gap:3px; white-space:nowrap; }
+.log-console { flex:1; min-height:0; overflow:auto; padding:4px 0; font:12px/1.65 Consolas,"Microsoft YaHei",monospace; user-select:text; }
+.log-row { display:flex; align-items:baseline; gap:10px; padding:3px 12px; border-bottom:1px solid #2d2d2d; }
+.log-row:hover { background:#2c2c2c; }
+.log-time { flex:0 0 94px; color:#929292; }
+.log-type { flex:0 0 34px; color:#9dc5e5; font-size:11px; }
+.log-content { flex:1; min-width:0; white-space:pre-wrap; overflow-wrap:anywhere; }
+.success .log-type { color:#8dcc9a; }
+.warn .log-type, .warn .log-content { color:#e3c27a; }
+.error .log-type, .error .log-content { color:#f2918c; }
+.mcp .log-type { color:#bca8e5; }
+.footer { display:flex; flex-wrap:wrap; gap:12px; padding:6px 12px; border-top:1px solid #414141; color:#929292; font-size:11px; }
+#logNotice { margin-left:auto; color:#a5c4da; }
+.empty { padding:24px 12px; color:#929292; text-align:center; }

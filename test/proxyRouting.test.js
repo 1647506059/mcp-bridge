@@ -29,8 +29,9 @@ test('绑定编辑器重载后拒绝旧实例，项目配置不会自动选择�
   assert.ok((await pinned.call('set_active_instance', { port: 8201 })).error); pinned.close();
 });
 
-function setup(env = {}, toolResult, preset) {
+function setup(env = {}, toolResult, preset, bundledProject = false) {
   const rootA = path.resolve('fixture-A'), rootB = path.resolve('fixture-B');
+  if (preset) env = { MCP_BRIDGE_PROJECT_PATH: rootA, ...env };
   const instances = new Map([[8200, rootA], [8201, rootB]]);
   const contexts = new Map(), forwardedPayloads = [];
   const probes = [], forwarded = [], writes = [], notifications = [], input = new PassThrough(), replies = new Map();
@@ -39,7 +40,7 @@ function setup(env = {}, toolResult, preset) {
     define: { __MCP_BRIDGE_BUILD__: JSON.stringify({ version: '1.3.4', buildId: 'a'.repeat(64), builtAt: '2026-10-16T00:00:00.000Z' }) } }).outputFiles[0].text;
   const pendingWrites = new Map();
   const fakeFs = {
-    existsSync: p => !String(p).endsWith('mcp-tool-presets.json') || !!preset, statSync: () => ({ size: 128 }),
+    existsSync: p => p === path.join(rootA, 'settings/mcp-bridge.json') ? bundledProject : !String(p).endsWith('mcp-tool-presets.json') || !!preset, statSync: () => ({ size: 128 }),
     readFileSync: p => String(p).endsWith('mcp-tool-presets.json') ? JSON.stringify(preset) : String(p).endsWith('mcp-bridge.json') ? '{"last-port":3456}' : '[{"__type__":"cc.Prefab","data":{"__id__":1}},{"__type__":"cc.Node","_name":"Root","_children":[],"_components":[]}]',
     copyFileSync() {}, unlinkSync() {}, mkdirSync() {}, appendFileSync() {},
     writeFileSync: (p, content) => pendingWrites.set(p, content),
@@ -113,6 +114,33 @@ test('多实例未绑定时普通和离线操作均拒绝，工具列表不选�
   }
   const list = await p.rpc('tools/list'); assert.ok(list.result.tools.some(t => t.name === 'get_project_info'));
   assert.deepEqual(p.forwarded, []); assert.deepEqual(p.writes, []);
+});
+
+test('工程代理默认锁定所在工程，多实例只路由匹配项，离线不借用其他工程', async () => {
+  const p = setup({}, undefined, undefined, true);
+  assert.equal((await p.call('get_project_info')).error, undefined);
+  assert.deepEqual(p.forwarded, [8200]);
+  assert.match((await p.call('set_active_instance', { port: 8201, projectPath: p.rootB })).error.message, /PROJECT_CONTEXT_MISMATCH/);
+  p.instances.delete(8200);
+  assert.match((await p.call('get_project_info')).error.message, /PROJECT_CONTEXT_MISMATCH/);
+  assert.deepEqual(p.forwarded, [8200]); p.close();
+});
+
+test('显式工程路径覆盖代理安装位置，按工程筛选且不能用绑定参数绕过', async () => {
+  const p = setup({ MCP_BRIDGE_PROJECT_PATH: path.resolve('fixture-B') }, undefined, undefined, true);
+  assert.equal((await p.call('get_project_info')).error, undefined);
+  assert.deepEqual(p.forwarded, [8201]);
+  assert.match((await p.call('set_active_instance', { port: 8200, projectPath: p.rootA })).error.message, /PROJECT_CONTEXT_MISMATCH/);
+  assert.equal((await p.call('set_active_instance', { port: 8201, projectPath: p.rootB })).error, undefined);
+  await p.call('get_project_info'); assert.deepEqual(p.forwarded, [8201, 8201]); p.close();
+});
+
+test('同一工程的多个实例仍需显式选端口', async () => {
+  const p = setup({}, undefined, undefined, true); p.instances.set(8201, p.rootA);
+  assert.match((await p.call('get_project_info')).error.message, /Multiple Cocos/);
+  assert.equal(p.forwarded.length, 0);
+  await p.call('set_active_instance', { port: 8201, projectPath: p.rootA });
+  await p.call('get_project_info'); assert.deepEqual(p.forwarded, [8201]); p.close();
 });
 
 test('绑定校验端口及在线身份，失败不破坏已有绑定', async () => {
@@ -230,7 +258,7 @@ test('状态探测后 HTTP 连接失败，诊断仍可用，普通工具继续�
 });
 
 test('完成初始化后通知连接、绑定、断线和恢复；稳定连接不重复通知，绑定监测不全扫', async () => {
-  const p = setup(); p.instances.clear();
+  const p = setup({ MCP_BRIDGE_PORT: '3456' }); p.instances.clear();
   await p.rpc('initialize'); await p.advance(5000);
   assert.deepEqual(p.probes, []); assert.deepEqual(p.notifications, []);
   p.notify('notifications/initialized'); p.notify('notifications/initialized'); await p.advance(0);

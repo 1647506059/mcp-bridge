@@ -5,8 +5,8 @@ const esbuild = require('esbuild');
 
 const root = path.resolve(__dirname, '..');
 const entries = [
-  ['main', ['ws', '@modelcontextprotocol/sdk', 'vue']],
-  ['scene-script', []], ['panel/index', ['electron']], ['mcp-proxy', []],
+  ['main', ['electron', 'ws', '@modelcontextprotocol/sdk', 'vue']],
+  ['scene-script', []], ['panel/index', ['electron']], ['panel/logs', ['electron']], ['mcp-proxy', []],
 ];
 
 function sourceFiles(directory) {
@@ -20,7 +20,7 @@ function sourceFiles(directory) {
 function createBuildInfo(projectRoot = root) {
   const hash = crypto.createHash('sha256');
   hash.update(JSON.stringify({ esbuild: esbuild.version, typescript: require('typescript').version }) + '\0');
-  const files = [...sourceFiles(path.join(projectRoot, 'src')), path.join(projectRoot, 'panel/index.html'), path.join(projectRoot, 'panel/index.css'), path.join(projectRoot, 'package.json'), ...['build.js', 'release-sync.js'].map(file => path.join(projectRoot, 'scripts', file)).filter(file => fs.existsSync(file))].sort();
+  const files = [...sourceFiles(path.join(projectRoot, 'src')), ...fs.readdirSync(path.join(projectRoot, 'panel')).filter(file => /\.(html|css)$/.test(file)).map(file => path.join(projectRoot, 'panel', file)), path.join(projectRoot, 'package.json'), ...['build.js', 'release-sync.js'].map(file => path.join(projectRoot, 'scripts', file)).filter(file => fs.existsSync(file))].sort();
   for (const file of files) {
     hash.update(path.relative(projectRoot, file).replace(/\\/g, '/') + '\0');
     hash.update(fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n') + '\0');

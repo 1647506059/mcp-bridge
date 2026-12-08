@@ -23,15 +23,40 @@ node scripts/release-sync.js apply sync-plan.json
 
 此插件适用于 Cocos Creator 2.4.x 版本。由于使用了特定的编辑器 API，可能不兼容较新或较老的版本。
 
-本项目定制版 **1.7.0** 新增按 3.8 MCP 组织的独立工具、分类开放范围和 editor / scene 通用 JavaScript 执行。
+当前版本 **1.7.1**。保留独立工具、分类开放范围和 editor / scene 通用 JavaScript 执行。
 使用方式、工具映射与执行边界见 [工具能力对齐说明](docs/MCP_ALIGNMENT.md)，原有适配见 [移植说明](docs/FUNPLAY_PORT.md)。
 
 ### 工具开放范围与脚本执行
 
 - 设置面板的“设置与连接 → 工具开放范围”支持八种预设、分类勾选、搜索、兼容入口筛选和操作白名单。
-- 提供 142 个编辑器工具，stdio 另保留 2 个连接工具；旧工具继续可用，HTTP 和批处理同步执行开放范围检查。
+- `get_tool_catalog` 查询工具目录；stdio 另提供连接工具。HTTP 和批处理同步执行开放范围检查。
 - 使用 `execute_javascript` 指定 `context: "editor" / "scene"`，支持 `return`、`await`、`run(env)` 和函数导出。
 - 脚本响应携带结果、日志和耗时；异步超时保持执行锁，真实完成前不接受后续写入。
+- Creator 2.4 主进程 AssetDB 查询在 `editor` 执行：URL 使用 `Editor.assetdb.assetInfo(url)`，UUID 使用 `assetInfoByUuid(uuid)`；没有 `assetInfoByUrl`，不要将 renderer 的 `queryInfoByUrl/Uuid` 当作主进程 API。使用前以 `typeof` 核对当前环境。
+
+### 工程连接隔离
+
+沿用 funplay MCP 的工程唯一服务名、工程入口和实例凭证校验。工程内安装的 stdio 代理默认锁定所在工程，`MCP_BRIDGE_PROJECT_PATH` 可显式指定共享代理的目标；多工程在线时先按工程路径筛选，同一工程有多个实例再要求选择端口。`set_active_instance` 不能覆盖已配置的工程路径，目标离线或端口被其他工程复用时不会自动改连其他工程。
+
+Codex 工程级配置可放在 `project.json` 同级的 `.codex/config.toml`，运行此工程的 `packages/mcp-bridge/dist/mcp-proxy.js`，并显式设置 `MCP_BRIDGE_PROJECT_PATH`。重连后使用 `get_project_info({includeMcpDiagnostics:true})` 检查工程和实际加载的三侧构建。
+
+### 场景切换与节点 ID
+
+`open_scene` / `open_prefab` 读回目标根节点和稳定的实例身份后，返回 `rootNodeId` 和 `sceneContext`。回执的 `uuid` 指向资源，`rootNodeId` 指向当前编辑实例。正在编辑同一资源时返回 `alreadyOpen:true`。需要重开 Prefab 时先保存关闭再打开，场景可切换后返回。关开预制体或切换场景后，用浅层层级和路径重新定位节点。
+
+层级及 `resolve_node` / `inspect_node` / `get_scene_info` 回执携带 `editState`。支持 `expected_scene_context` 的工具应传入最近取得的 `sceneContext`；场景进程在执行前校验，变化时返回 `SCENE_CONTEXT_CHANGED` 并拒绝执行。凭证可选以兼容旧调用方；不传时仍由调用方负责重新定位。
+
+`SCENE_CONTEXT_CHANGED` 和节点定位阶段的 `NODE_NOT_FOUND` 带有 `executed:false`、当前 `editState` 以及 `recovery` 查询建议，HTTP 的 MCP `structuredContent.errorCode` 同步返回错误码。先停止后续依赖操作，完成重新定位后再决定下一步，禁止原样重放旧写入。批处理默认遇错停止；`stopOnError:false` 仅用于相互独立的操作。
+
+### UI 素材和依赖预检
+
+- `inspect_ui_assets` 接收 `entries`。每项填独立 PNG 的 `path`，按需填预期 `frameUuid`、`border`、`padding`。四边字段为 `top`、`bottom`、`left`、`right`。逐项返回 AssetDB 注册、裁切和九宫格元数据及源 PNG alpha 留边。裁切与 alpha 的差异列在 `notes`，可结合实际图稿判断。
+- `inspect_asset_dependencies` 使用前一页的 `nextOffset` 与 `sourceSha256` 继续。按全部页面核对缺失项。每个 UUID 提供总位置数与前 10 个位置。
+- 需要坐标时用 `capture_editor_screenshot({includeMetadata:true, forceFresh:true})` 取得 `captureId`。编辑或居中后重新截图，再调用 `resolve_capture_coordinates`。游戏运行结果在实际预览检查。
+
+### 移动资源
+
+`move_asset` / `manage_asset(move)` 与删除共用监听屏障，等待 `watch-off` 后才执行，并在数据库路径、UUID、源/目标文件和 `.meta` 全部确认后恢复原监听。缺失父目录通过原生导入准备，不创建目标目录本身，也不进行目录级刷新。已有目标（包括仅有 `.meta` 的残留）在原生移动前返回 `ASSET_DESTINATION_EXISTS` 及核对建议；禁止覆盖或原样循环重试。超时后先检查真实完成状态。
 
 ### 批量删除资源
 
@@ -40,6 +65,8 @@ node scripts/release-sync.js apply sync-plan.json
 Creator 2.4 在后台保留文件快照，直接调用删除 API 后，切回编辑器可能按旧快照再次删除并报 `sync-changes: Failed to delete asset`。仅增加调用间隔不能解决这个问题。超时表示结果尚未确认，必须等待完成或重新核对状态，不能直接重放删除。删脚本前先清理并同步调用方引用，验证时同时检查 Creator 主进程日志和 MCP 日志。
 
 ## 功能特性
+
+通过 Creator 顶部菜单 **MCP 桥接器 → 打开日志窗口**，或设置面板的 **独立日志窗口** 按钮查看 MCP 日志。独立窗口以时间、级别和消息正文为主，实时显示最近 2000 条，支持级别筛选、关键词搜索、跟随最新、复制筛选结果和清空。向上滚动会暂停跟随；完整日志文件继续保存在工程的 `settings/mcp-bridge.log`。
 
 - **HTTP 服务接口**: 提供标准 HTTP 接口，外部工具可以通过 MCP 协议调用 Cocos Creator 编辑器功能
 - **场景节点操作**: 获取、创建、修改场景中的节点

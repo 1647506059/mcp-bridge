@@ -103,18 +103,19 @@ alias(
   ["paths"],
   { paths: { type: "array", minItems: 1, maxItems: 500, items: { type: "string" }, description: "db://assets/ \u4E0B\u7684\u8D44\u6E90 URL\uFF0C\u4E0D\u5141\u8BB8\u8D44\u6E90\u6839\u76EE\u5F55\uFF1B\u4E0D\u8981\u518D\u4F20\u5355\u4E2A path" } }
 );
+aliases.find((item) => item.name === "move_asset").description = "\u79FB\u52A8\u8D44\u6E90\u5E76\u4FDD\u6301 UUID\uFF1B\u5148\u9884\u68C0\u76EE\u6807\u51B2\u7A81\uFF0C\u7B49\u5F85\u6682\u505C\u76D1\u542C\uFF0C\u53EA\u5BFC\u5165\u7F3A\u5931\u7236\u76EE\u5F55\uFF0C\u786E\u8BA4\u6E90/\u76EE\u6807/meta \u4E0E\u6570\u636E\u5E93\u4E00\u81F4\u5E76\u6062\u590D\u539F\u76D1\u542C\u3002ASSET_DESTINATION_EXISTS \u987B\u5148\u5904\u7406\u51B2\u7A81\uFF0C\u8D85\u65F6\u7981\u6B62\u76F4\u63A5\u91CD\u8BD5\u3002";
 function toolAlias(name) {
   const item = aliases.find((item2) => item2.name === name);
   if (!item) return null;
   const nodeKey = ["manage_components", "manage_animation", "button_events", "create_prefab"].includes(item.target) || item.target === "prefab_management" && item.action === "update" ? "nodeId" : item.target === "update_node_transform" ? "id" : null;
   return { ...item, nodeKey };
 }
-var READ_ONLY = /* @__PURE__ */ new Set(["get_selected_node", "get_scene_hierarchy", "find_gameobjects", "read_console", "validate_script", "run_script_diagnostics", "check_asset_ready", "validate_prefab", "search_project", "get_sha", "resolve_capture_coordinates", "inspect_asset_dependencies", "find_references", "get_project_info", "inspect_builder_targets", "get_active_instances"]);
+var READ_ONLY = /* @__PURE__ */ new Set(["get_selected_node", "get_scene_hierarchy", "find_gameobjects", "read_console", "validate_script", "run_script_diagnostics", "check_asset_ready", "validate_prefab", "search_project", "get_sha", "resolve_capture_coordinates", "inspect_asset_dependencies", "inspect_ui_assets", "find_references", "get_project_info", "inspect_builder_targets", "get_active_instances"]);
 var CATEGORY_NAMES = {
   project: ["get_project_info", "get_active_instances", "set_active_instance", "get_tool_catalog", "get_editor_state"],
   scene: ["get_selected_node", "get_scene_hierarchy", "find_gameobjects", "find_references", "set_node_name", "update_node_transform", "create_node", "create_scene", "open_scene", "save_scene", "scene_management"],
   prefabs: ["create_prefab", "open_prefab", "save_prefab", "close_prefab", "prefab_management", "modify_prefab_offline", "modify_scene_offline"],
-  diagnostics: ["validate_prefab", "validate_script", "run_script_diagnostics", "inspect_asset_dependencies", "inspect_builder_targets"],
+  diagnostics: ["validate_prefab", "validate_script", "run_script_diagnostics", "inspect_asset_dependencies", "inspect_builder_targets", "inspect_ui_assets"],
   assets: ["manage_asset", "check_asset_ready"],
   files: ["manage_script", "apply_text_edits", "get_sha", "search_project"],
   screenshots: ["capture_editor_screenshot", "resolve_capture_coordinates"],
@@ -170,6 +171,7 @@ var UI_TOOLS = /* @__PURE__ */ new Set([
   "capture_editor_screenshot",
   "resolve_capture_coordinates",
   "inspect_asset_dependencies",
+  "inspect_ui_assets",
   "manage_asset",
   "check_asset_ready",
   "button_events",
@@ -213,9 +215,9 @@ var PANEL_MENU_ACTIONS = {
   "open-project": { page: "main", target: "btnOpenProject", invoke: "click", waitFor: "dashboard" },
   "call-history": { page: "main", target: "callHistory" },
   "clear-calls": { page: "main", target: "btnClearCalls", invoke: "click" },
-  "logs": { page: "main", target: "logConsole" },
-  "copy-logs": { page: "main", target: "btnCopy", invoke: "click", waitFor: "server" },
-  "clear-logs": { page: "main", target: "btnClear", invoke: "click" },
+  "logs": { page: "logs", target: "logConsole" },
+  "copy-logs": { page: "logs", target: "btnCopy", invoke: "click" },
+  "clear-logs": { page: "logs", target: "btnClear", invoke: "click" },
   "toolchain": { page: "config", target: "toolchainSettings", waitFor: "clients" },
   "client": { page: "config", target: "mcpClientSelect", waitFor: "clients" },
   "scan-clients": { page: "config", target: "btnRefreshMcp", invoke: "click" },
@@ -247,20 +249,24 @@ var PANEL_MENU_ACTIONS = {
 async function runPanelMenu(panel, name) {
   if (!Object.prototype.hasOwnProperty.call(PANEL_MENU_ACTIONS, name)) throw new Error("\u672A\u77E5\u7684 MCP \u83DC\u5355\u64CD\u4F5C\uFF1A" + name);
   const action = PANEL_MENU_ACTIONS[name], els = panel.menuElements;
-  panel.switchMenuTab(
-    action.page === "config" ? els.tabConfig : els.tabMain,
-    action.page === "config" ? els.panelConfig : els.panelMain
-  );
-  await (action.page === "config" ? panel.menuToolsReady : Promise.all([panel.menuServerReady, panel.menuDashboardReady]));
-  let ready = true;
-  if (action.waitFor === "clients") {
-    ready = await panel.fetchMcpClients(els);
-  } else if (action.waitFor) {
-    const pending = { server: panel.menuServerReady, dashboard: panel.menuDashboardReady, tools: panel.menuToolsReady };
-    ready = action.waitFor === "dashboard" && !!panel.dashboardData || await pending[action.waitFor];
+  if (action.page === "logs") {
+    if (!await panel.logsReady || panel.logsClosed) return;
+  } else {
+    panel.switchMenuTab(
+      action.page === "config" ? els.tabConfig : els.tabMain,
+      action.page === "config" ? els.panelConfig : els.panelMain
+    );
+    await (action.page === "config" ? panel.menuToolsReady : Promise.all([panel.menuServerReady, panel.menuDashboardReady]));
+    let ready = true;
+    if (action.waitFor === "clients") {
+      ready = await panel.fetchMcpClients(els);
+    } else if (action.waitFor) {
+      const pending = { server: panel.menuServerReady, dashboard: panel.menuDashboardReady, tools: panel.menuToolsReady };
+      ready = action.waitFor === "dashboard" && !!panel.dashboardData || await pending[action.waitFor];
+    }
+    if (panel.dashboardClosed) return;
+    if (!ready) throw new Error("\u9762\u677F\u6570\u636E\u8BFB\u53D6\u5931\u8D25\uFF0C\u8BF7\u91CD\u65B0\u8BFB\u53D6\u540E\u64CD\u4F5C");
   }
-  if (panel.dashboardClosed) return;
-  if (!ready) throw new Error("\u9762\u677F\u6570\u636E\u8BFB\u53D6\u5931\u8D25\uFF0C\u8BF7\u91CD\u65B0\u8BFB\u53D6\u540E\u64CD\u4F5C");
   const target = panel.shadowRoot.querySelector("#" + action.target);
   if (!target) throw new Error("\u627E\u4E0D\u5230\u83DC\u5355\u5BF9\u5E94\u7684\u9762\u677F\u9009\u9879\uFF1A" + action.target);
   if (target.disabled) throw new Error("\u5F53\u524D\u72B6\u6001\u4E0B\u8BE5\u64CD\u4F5C\u4E0D\u53EF\u7528\uFF0C\u8BF7\u5148\u68C0\u67E5\u9762\u677F\u72B6\u6001");
@@ -290,14 +296,6 @@ Editor.Panel.extend({
    * 监听来自主进程的消息
    */
   messages: {
-    /**
-     * 接收并渲染日志
-     * @param {Object} event IPC 事件对象
-     * @param {Object} log 日志数据
-     */
-    "mcp-bridge:on-log"(event, log) {
-      this.renderLog(log);
-    },
     /**
      * 服务器状态变更通知
      * @param {Object} event IPC 事件对象
@@ -344,6 +342,7 @@ Editor.Panel.extend({
     });
     clearInterval(this.dashboardTimer);
     const root = this.shadowRoot;
+    root.querySelector("#btnOpenLogs").addEventListener("click", () => Editor.Ipc.sendToMain("mcp-bridge:menu-action", "logs"));
     root.querySelector("#btnApplyHost").addEventListener("click", () => {
       const button = root.querySelector("#btnApplyHost");
       button.disabled = true;
@@ -409,7 +408,6 @@ Editor.Panel.extend({
       port: root.querySelector("#portInput"),
       btnToggle: root.querySelector("#btnToggle"),
       autoStart: root.querySelector("#autoStartCheck"),
-      logView: root.querySelector("#logConsole"),
       tabMain: root.querySelector("#tabMain"),
       tabConfig: root.querySelector("#tabConfig"),
       panelMain: root.querySelector("#panelMain"),
@@ -442,8 +440,6 @@ Editor.Panel.extend({
           const throttleInput = root.querySelector("#screenshotThrottleInput");
           if (widthInput) widthInput.value = data.screenshotMaxWidth !== void 0 ? data.screenshotMaxWidth : 1280;
           if (throttleInput) throttleInput.value = data.screenshotThrottle !== void 0 ? data.screenshotThrottle : 1500;
-          els.logView.innerHTML = "";
-          data.logs.forEach((l) => this.renderLog(l));
         }
         resolve(!!data && !err);
       });
@@ -473,14 +469,6 @@ Editor.Panel.extend({
         return;
       }
       Editor.Ipc.sendToMain("mcp-bridge:toggle-server", port);
-    });
-    root.querySelector("#btnClear").addEventListener("click", () => {
-      els.logView.innerHTML = "";
-      Editor.Ipc.sendToMain("mcp-bridge:clear-logs");
-    });
-    root.querySelector("#btnCopy").addEventListener("click", () => {
-      require("electron").clipboard.writeText(els.logView.innerText);
-      Editor.success("\u65E5\u5FD7\u5DF2\u590D\u5236\u5230\u526A\u8D34\u677F");
     });
     els.autoStart.addEventListener("change", (e) => {
       Editor.Ipc.sendToMain("mcp-bridge:set-auto-start", e.target.value);
@@ -891,48 +879,9 @@ Editor.Panel.extend({
   injectMcpConfig(clientId, els) {
     els.mcpConfigStatus.innerHTML += "<br><span style='color:#1976d2'>\u6B63\u5728\u6CE8\u5165\u914D\u7F6E...</span>";
     Editor.Ipc.sendToMain("mcp-bridge:mcp-inject-client", clientId, (err, log) => {
-      if (err) {
-        this.renderLog({
-          type: "error",
-          time: (/* @__PURE__ */ new Date()).toLocaleTimeString(),
-          content: "\u914D\u7F6E\u5931\u8D25: " + err.message
-        });
-      } else {
-        this.renderLog({
-          type: "success",
-          time: (/* @__PURE__ */ new Date()).toLocaleTimeString(),
-          content: "MCP \u914D\u7F6E\u7ED3\u679C:\n" + log
-        });
-      }
-      if (els.tabMain) {
-        els.tabMain.dispatchEvent(new Event("click"));
-      }
+      els.mcpConfigStatus.textContent = err ? "\u914D\u7F6E\u5931\u8D25: " + String(err.message || err) : "MCP \u914D\u7F6E\u7ED3\u679C:\n" + log;
       setTimeout(() => this.fetchMcpClients(els), 500);
     });
-  },
-  /**
-   * 将日志条目渲染至面板控制台
-   * @param {Object} log 日志对象
-   */
-  renderLog(log) {
-    const view = this.shadowRoot.querySelector("#logConsole");
-    if (!view) return;
-    while (view.childNodes.length > 1e3) {
-      view.removeChild(view.firstChild);
-    }
-    const atBottom = view.scrollHeight - view.scrollTop <= view.clientHeight + 50;
-    const el = document.createElement("div");
-    el.className = `log-item ${log.type}`;
-    const timeSpan = document.createElement("span");
-    timeSpan.className = "time";
-    timeSpan.textContent = log.time;
-    const msgSpan = document.createElement("span");
-    msgSpan.className = "msg";
-    msgSpan.textContent = log.content;
-    el.appendChild(timeSpan);
-    el.appendChild(msgSpan);
-    view.appendChild(el);
-    if (atBottom) view.scrollTop = view.scrollHeight;
   },
   /**
    * 根据服务器运行状态更新 UI 按钮文字与样式

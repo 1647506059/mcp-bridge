@@ -1,0 +1,14 @@
+<div class="logs-window">
+    <div class="toolbar">
+        <select id="logLevel" aria-label="日志级别">
+            <option value="">全部级别</option><option value="mcp">MCP 调用</option>
+            <option value="info">信息</option><option value="success">成功</option>
+            <option value="warn">警告</option><option value="error">错误</option>
+        </select>
+        <input id="logSearch" type="search" placeholder="搜索日志内容" aria-label="搜索日志内容">
+        <label><input id="logFollow" type="checkbox" checked>跟随最新</label>
+        <button id="btnCopy">复制</button><button id="btnClear">清空</button>
+    </div>
+    <div id="logConsole" class="log-console" tabindex="0" aria-label="MCP 日志"></div>
+    <div class="footer"><span id="logCount">读取日志中…</span><span id="logNotice" role="status" aria-live="polite"></span></div>
+</div>

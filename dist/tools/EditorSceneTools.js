@@ -20,6 +20,8 @@ class EditorSceneTools {
             return;
         }
         const complete = CommandQueue_1.CommandQueue.trackEditorOperation();
+        let previousContext;
+        let observedContext;
         let finished = false;
         let reported = false;
         let pollTimer;
@@ -37,6 +39,8 @@ class EditorSceneTools {
             }
         };
         const deadline = setTimeout(() => {
+            if (!previousContext)
+                return finish(`无法确认当前编辑实例，未发送打开请求: ${url}`);
             reported = true;
             CommandQueue_1.CommandQueue.blockPending(`打开资源超时且状态尚未确认: ${url}，等待完成或重载插件`);
             callback(`打开资源超时: ${url}，未报告成功，后续操作已暂停`);
@@ -47,6 +51,7 @@ class EditorSceneTools {
             let replied = false;
             const retry = setTimeout(() => {
                 replied = true;
+                observedContext = undefined;
                 pollTimer = setTimeout(poll, reported ? 1000 : 200);
             }, 2000);
             try {
@@ -55,13 +60,29 @@ class EditorSceneTools {
                         return;
                     replied = true;
                     clearTimeout(retry);
-                    const ready = !err && state && (prefab
-                        ? state.mode === "prefab" && state.prefabUuid === uuid
-                        : state.mode === "scene" && state.sceneUuid === uuid);
-                    if (ready)
-                        finish(null, { url, uuid, mode: state.mode, ready: true });
-                    else
-                        pollTimer = setTimeout(poll, reported ? 1000 : 200);
+                    const matches = !err && (prefab
+                        ? (state === null || state === void 0 ? void 0 : state.mode) === "prefab" && state.prefabUuid === uuid
+                        : (state === null || state === void 0 ? void 0 : state.mode) === "scene" && state.sceneUuid === uuid);
+                    const ready = matches && state.rootNodeId && state.sceneContext && state.sceneContext !== previousContext;
+                    if (ready && observedContext === state.sceneContext)
+                        return finish(null, { url, uuid, mode: state.mode, ready: true,
+                            rootNodeId: state.rootNodeId, sceneUuid: state.sceneUuid, sceneContext: state.sceneContext,
+                            alreadyOpen: !previousContext });
+                    // Creator 可能先展示临时场景对象，再用同一资源重建最终编辑实例。
+                    observedContext = ready ? state.sceneContext : undefined;
+                    if (!previousContext && !matches && !err && (state === null || state === void 0 ? void 0 : state.sceneContext)) {
+                        try {
+                            if (prefab)
+                                Editor.Ipc.sendToAll("scene:enter-prefab-edit-mode", uuid);
+                            else
+                                Editor.Ipc.sendToMain("scene:open-by-uuid", uuid);
+                            previousContext = state.sceneContext;
+                        }
+                        catch (e) {
+                            return finish(e);
+                        }
+                    }
+                    pollTimer = setTimeout(poll, reported ? 1000 : 200);
                 });
             }
             catch (e) {
@@ -69,16 +90,7 @@ class EditorSceneTools {
                 finish(e);
             }
         };
-        try {
-            if (prefab)
-                Editor.Ipc.sendToAll("scene:enter-prefab-edit-mode", uuid);
-            else
-                Editor.Ipc.sendToMain("scene:open-by-uuid", uuid);
-            poll();
-        }
-        catch (e) {
-            finish(e);
-        }
+        poll();
     }
 }
 exports.EditorSceneTools = EditorSceneTools;

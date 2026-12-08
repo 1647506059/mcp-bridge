@@ -1,5 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
+exports.NodeResolutionError = void 0;
 exports.sceneCapabilityDefinitions = sceneCapabilityDefinitions;
 exports.isSceneCapability = isSceneCapability;
 exports.sceneCapabilityReadOnly = sceneCapabilityReadOnly;
@@ -32,6 +33,9 @@ function sceneCapabilityDefinitions() {
 }
 function isSceneCapability(name) { return specs.some(item => item[0] === name); }
 function sceneCapabilityReadOnly(name) { var _a; return (_a = specs.find(item => item[0] === name)) === null || _a === void 0 ? void 0 : _a[2]; }
+class NodeResolutionError extends Error {
+}
+exports.NodeResolutionError = NodeResolutionError;
 function sceneNodes(scene) {
     const nodes = [], stack = [{ node: scene, depth: 0 }];
     while (stack.length) {
@@ -45,16 +49,17 @@ function sceneNodes(scene) {
     return nodes;
 }
 function resolveSceneNode(args, scene, engine, byId) {
-    const id = args.nodeId || args.uuid || args.id;
-    if (id) {
+    var _a, _b;
+    const id = (_b = (_a = args.nodeId) !== null && _a !== void 0 ? _a : args.uuid) !== null && _b !== void 0 ? _b : args.id;
+    if (id !== undefined) {
         const node = byId(id);
         if (!node || !(node instanceof engine.Node))
-            throw new Error("找不到场景节点: " + id);
+            throw new NodeResolutionError("NODE_NOT_FOUND: 找不到场景节点: " + id);
         let root = node;
         while (root.parent)
             root = root.parent;
         if (root !== scene)
-            throw new Error("节点不属于当前编辑场景");
+            throw new NodeResolutionError("NODE_NOT_FOUND: 节点不属于当前编辑场景");
         return node;
     }
     if (args.path) {

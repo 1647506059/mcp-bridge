@@ -1,6 +1,6 @@
 {
 	"name": "mcp-bridge",
-	"version": "1.7.0",
+	"version": "1.7.1",
 	"description": "Cocos Creator MCP 桥接插件",
 	"author": "Firekula",
 	"main": "dist/main.js",
@@ -9,13 +9,17 @@
 		"build": "tsc --noEmit && node scripts/build.js",
 		"test": "npm run test:source && npm run test:enhancements && npm run build && node --test test/proxyDiscovery.test.js test/proxyTransport.test.js",
 		"test:alignment": "node --test test/scriptExecution.test.js test/toolCapabilities.test.js test/sceneCapabilities.test.js",
-		"test:enhancements": "node --test test/diagnosticsReadiness.test.js test/uiValidation.test.js test/historyPresets.test.js test/releaseSync.test.js test/scriptExecution.test.js test/toolCapabilities.test.js test/sceneCapabilities.test.js",
+		"test:enhancements": "node --test test/diagnosticsReadiness.test.js test/uiValidation.test.js test/uiAssetPreflight.test.js test/historyPresets.test.js test/releaseSync.test.js test/scriptExecution.test.js test/toolCapabilities.test.js test/sceneCapabilities.test.js",
 		"release:pack": "node scripts/release-sync.js pack",
-		"test:source": "tsc --noEmit && node --test test/projectContext.test.js test/projectHttp.test.js test/clientConfigProtection.test.js test/editorInput.test.js test/commandQueue.test.js test/editorScene.test.js test/editorScreenshot.test.js test/proxyRouting.test.js test/createPrefab.test.js test/componentProperties.test.js test/textEdits.test.js test/mcpRouter.test.js test/batchOperations.test.js test/componentQuery.test.js test/runtimeDiagnostics.test.js test/httpTransport.test.js test/editorWrites.test.js test/offlineTransactions.test.js test/logging.test.js test/projectSearch.test.js test/sceneReliability.test.js test/reliability.test.js test/uiOptimizations.test.js test/profileConfig.test.js test/panelStatus.test.js"
+		"test:source": "tsc --noEmit && node --test test/projectContext.test.js test/projectHttp.test.js test/clientConfigProtection.test.js test/editorInput.test.js test/commandQueue.test.js test/editorScene.test.js test/editorScreenshot.test.js test/proxyRouting.test.js test/createPrefab.test.js test/componentProperties.test.js test/textEdits.test.js test/mcpRouter.test.js test/batchOperations.test.js test/componentQuery.test.js test/runtimeDiagnostics.test.js test/httpTransport.test.js test/editorWrites.test.js test/offlineTransactions.test.js test/logging.test.js test/logPanel.test.js test/menuNavigation.test.js test/projectSearch.test.js test/sceneReliability.test.js test/reliability.test.js test/uiOptimizations.test.js test/profileConfig.test.js test/panelStatus.test.js"
 	},
 	"main-menu": {
 		"MCP 桥接器/开启MCP设置面板": {
 			"message": "mcp-bridge:open-test-panel"
+		},
+		"MCP 桥接器/打开日志窗口": {
+			"message": "mcp-bridge:menu-action",
+			"params": ["logs"]
 		},
 		"MCP 桥接器/工具链/启动或停止服务": {
 			"message": "mcp-bridge:menu-action",
@@ -93,12 +97,6 @@
 			"message": "mcp-bridge:menu-action",
 			"params": [
 				"clear-calls"
-			]
-		},
-		"MCP 桥接器/工具链/最近日志": {
-			"message": "mcp-bridge:menu-action",
-			"params": [
-				"logs"
 			]
 		},
 		"MCP 桥接器/工具链/复制日志": {
@@ -252,6 +250,15 @@
 		"title": "Cocos MCP",
 		"width": 400,
 		"height": 600
+	},
+	"panel.logs": {
+		"main": "dist/panel/logs.js",
+		"type": "dockable",
+		"title": "MCP 日志",
+		"width": 960,
+		"height": 620,
+		"min-width": 480,
+		"min-height": 300
 	},
 	"profiles": {
 		"local": {

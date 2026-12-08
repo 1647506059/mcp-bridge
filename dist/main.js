@@ -33,7 +33,7 @@ var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: tru
 var define_MCP_BRIDGE_BUILD_default;
 var init_define_MCP_BRIDGE_BUILD = __esm({
   "<define:__MCP_BRIDGE_BUILD__>"() {
-    define_MCP_BRIDGE_BUILD_default = { version: "1.7.0", buildId: "cace32e492364744e663a268d6cb42f5f96540a2b83df1f3afa16c149bcc9152", builtAt: "2026-11-05T09:16:27.063Z" };
+    define_MCP_BRIDGE_BUILD_default = { version: "1.7.1", buildId: "a34a1770f25e86a1b9cbba33dec170cdf6fc4c49a24feb9fc751a8bf6aae0681", builtAt: "2026-12-08T02:48:57.248Z" };
   }
 });
 
@@ -48,13 +48,14 @@ function toolAlias(name) {
   return { ...item, nodeKey };
 }
 function resolveToolAlias(name, args = {}) {
+  var _a, _b;
   const item = toolAlias(name);
   if (!item) return { name, args };
   const normalized = { ...item.defaults, ...args };
   if (item.action) normalized.action = item.action;
   if (item.defaults.type) normalized.type = item.defaults.type;
   if (item.defaults.componentType) normalized.componentType = item.defaults.componentType;
-  if (item.nodeKey && !normalized[item.nodeKey]) normalized[item.nodeKey] = normalized.uuid || normalized.nodeId || normalized.id;
+  if (item.nodeKey && normalized[item.nodeKey] == null) normalized[item.nodeKey] = (_b = (_a = normalized.uuid) != null ? _a : normalized.nodeId) != null ? _b : normalized.id;
   if (!normalized.componentType && normalized.componentName) normalized.componentType = normalized.componentName;
   if (name === "set_component_property") normalized.properties = { [normalized.propertyName]: normalized.value };
   if (name === "refresh_assets") normalized.properties = { path: normalized.path };
@@ -152,12 +153,13 @@ var init_ToolCapabilities = __esm({
       ["paths"],
       { paths: { type: "array", minItems: 1, maxItems: 500, items: { type: "string" }, description: "db://assets/ \u4E0B\u7684\u8D44\u6E90 URL\uFF0C\u4E0D\u5141\u8BB8\u8D44\u6E90\u6839\u76EE\u5F55\uFF1B\u4E0D\u8981\u518D\u4F20\u5355\u4E2A path" } }
     );
-    READ_ONLY = /* @__PURE__ */ new Set(["get_selected_node", "get_scene_hierarchy", "find_gameobjects", "read_console", "validate_script", "run_script_diagnostics", "check_asset_ready", "validate_prefab", "search_project", "get_sha", "resolve_capture_coordinates", "inspect_asset_dependencies", "find_references", "get_project_info", "inspect_builder_targets", "get_active_instances"]);
+    aliases.find((item) => item.name === "move_asset").description = "\u79FB\u52A8\u8D44\u6E90\u5E76\u4FDD\u6301 UUID\uFF1B\u5148\u9884\u68C0\u76EE\u6807\u51B2\u7A81\uFF0C\u7B49\u5F85\u6682\u505C\u76D1\u542C\uFF0C\u53EA\u5BFC\u5165\u7F3A\u5931\u7236\u76EE\u5F55\uFF0C\u786E\u8BA4\u6E90/\u76EE\u6807/meta \u4E0E\u6570\u636E\u5E93\u4E00\u81F4\u5E76\u6062\u590D\u539F\u76D1\u542C\u3002ASSET_DESTINATION_EXISTS \u987B\u5148\u5904\u7406\u51B2\u7A81\uFF0C\u8D85\u65F6\u7981\u6B62\u76F4\u63A5\u91CD\u8BD5\u3002";
+    READ_ONLY = /* @__PURE__ */ new Set(["get_selected_node", "get_scene_hierarchy", "find_gameobjects", "read_console", "validate_script", "run_script_diagnostics", "check_asset_ready", "validate_prefab", "search_project", "get_sha", "resolve_capture_coordinates", "inspect_asset_dependencies", "inspect_ui_assets", "find_references", "get_project_info", "inspect_builder_targets", "get_active_instances"]);
     CATEGORY_NAMES = {
       project: ["get_project_info", "get_active_instances", "set_active_instance", "get_tool_catalog", "get_editor_state"],
       scene: ["get_selected_node", "get_scene_hierarchy", "find_gameobjects", "find_references", "set_node_name", "update_node_transform", "create_node", "create_scene", "open_scene", "save_scene", "scene_management"],
       prefabs: ["create_prefab", "open_prefab", "save_prefab", "close_prefab", "prefab_management", "modify_prefab_offline", "modify_scene_offline"],
-      diagnostics: ["validate_prefab", "validate_script", "run_script_diagnostics", "inspect_asset_dependencies", "inspect_builder_targets"],
+      diagnostics: ["validate_prefab", "validate_script", "run_script_diagnostics", "inspect_asset_dependencies", "inspect_builder_targets", "inspect_ui_assets"],
       assets: ["manage_asset", "check_asset_ready"],
       files: ["manage_script", "apply_text_edits", "get_sha", "search_project"],
       screenshots: ["capture_editor_screenshot", "resolve_capture_coordinates"],
@@ -583,8 +585,8 @@ function resolveProjectFile(project, value) {
   const root = path2.resolve(project);
   const target = path2.resolve(root, value.startsWith("db://assets") ? "assets" + value.slice(11) : value);
   const inside = (base, file) => {
-    const relative5 = path2.relative(base, file);
-    return !relative5 || !relative5.startsWith(".." + path2.sep) && relative5 !== ".." && !path2.isAbsolute(relative5);
+    const relative6 = path2.relative(base, file);
+    return !relative6 || !relative6.startsWith(".." + path2.sep) && relative6 !== ".." && !path2.isAbsolute(relative6);
   };
   if (!inside(root, target)) throw new Error("\u6587\u4EF6\u8DEF\u5F84\u8D85\u51FA\u5F53\u524D\u5DE5\u7A0B");
   let existing = target;
@@ -861,6 +863,7 @@ var init_Logger = __esm({
           const removed = _Logger.logBuffer.shift();
           _Logger.bufferBytes -= Buffer.byteLength(removed.content) + 100;
         }
+        return entry;
       }
       /**
        * 获取日志文件路径
@@ -909,15 +912,14 @@ var init_Logger = __esm({
        */
       static log(type, message) {
         message = truncateLogText(String(message));
-        const logEntry = {
+        const logEntry = _Logger.remember({
           time: _Logger.formatLocalTimeWithOffset(),
           type,
           content: message
-        };
-        _Logger.remember(logEntry);
+        });
         if (typeof Editor !== "undefined" && Editor && Editor.Ipc) {
           try {
-            Editor.Ipc.sendToPanel("mcp-bridge", "mcp-bridge:on-log", logEntry);
+            Editor.Ipc.sendToPanel("mcp-bridge.logs", "mcp-bridge:on-log", logEntry);
           } catch (_e) {
           }
         }
@@ -967,6 +969,12 @@ var init_Logger = __esm({
       static clearLogs() {
         _Logger.logBuffer = [];
         _Logger.bufferBytes = 0;
+        if (typeof Editor !== "undefined" && (Editor == null ? void 0 : Editor.Ipc)) {
+          try {
+            Editor.Ipc.sendToPanel("mcp-bridge.logs", "mcp-bridge:on-logs-cleared");
+          } catch (_e) {
+          }
+        }
         _Logger.info("\u65E5\u5FD7\u5DF2\u6E05\u7406");
       }
     };
@@ -1328,8 +1336,8 @@ var init_Jsonc = __esm({
 // src/utils/ClientConfigProtection.ts
 function samePath(a, b) {
   if (typeof a !== "string" || typeof b !== "string") return false;
-  const left = path10.resolve(a), right = path10.resolve(b);
-  return path10.sep === "\\" ? left.toLowerCase() === right.toLowerCase() : left === right;
+  const left = path11.resolve(a), right = path11.resolve(b);
+  return path11.sep === "\\" ? left.toLowerCase() === right.toLowerCase() : left === right;
 }
 function mergeOwnedEntry(existing, desired) {
   var _a;
@@ -1410,12 +1418,12 @@ function updateDshPatch(source, serverName, url) {
   if (!Array.isArray(patches) || patches.length !== 1 || !patches[0] || Object.keys(patches[0]).join() !== "insert" || !Array.isArray(patches[0].insert) || patches[0].insert.length !== 1 || !entry || Object.keys(entry).some((key) => !["id", "name", "config", "disabled"].includes(key)) || entry.id !== serverName || entry.name !== "@deepseek-ai/dsh-mcp-client" || entry.disabled || ((_c = entry.config) == null ? void 0 : _c.serverName) !== serverName || ((_d = entry.config) == null ? void 0 : _d.transport) !== config.transport || ((_e = entry.config) == null ? void 0 : _e.url) !== url) throw new Error("DSH overlay \u542B\u5176\u4ED6\u6761\u76EE\u3001\u88AB\u7981\u7528\u6216\u5DF2\u624B\u52A8\u6539\u5411\uFF0C\u4FDD\u7559\u539F\u914D\u7F6E");
   return source;
 }
-var path10;
+var path11;
 var init_ClientConfigProtection = __esm({
   "src/utils/ClientConfigProtection.ts"() {
     init_define_MCP_BRIDGE_BUILD();
     init_Jsonc();
-    path10 = __toESM(require("path"));
+    path11 = __toESM(require("path"));
   }
 });
 
@@ -1430,12 +1438,12 @@ __export(McpConfigurator_exports, {
   targetPaths: () => targetPaths
 });
 function backupConfigFile(targetFile, clientName) {
-  if (!fs15.existsSync(targetFile)) {
+  if (!fs16.existsSync(targetFile)) {
     return null;
   }
   const backupPath = `${targetFile}.${Date.now()}-${crypto8.randomBytes(4).toString("hex")}.bak`;
   try {
-    fs15.copyFileSync(targetFile, backupPath, fs15.constants.COPYFILE_EXCL);
+    fs16.copyFileSync(targetFile, backupPath, fs16.constants.COPYFILE_EXCL);
     return backupPath;
   } catch (e) {
     console.error(`[McpConfigurator] \u5907\u4EFD\u914D\u7F6E\u6587\u4EF6\u5931\u8D25 (${clientName}): ${e.message}`);
@@ -1447,7 +1455,7 @@ function processTomlInjection(content, command, args) {
 }
 function projectConnection() {
   var _a;
-  const root = typeof Editor !== "undefined" && ((_a = Editor.Project) == null ? void 0 : _a.path) ? path11.resolve(Editor.Project.path) : path11.resolve(__dirname, "../../..");
+  const root = typeof Editor !== "undefined" && ((_a = Editor.Project) == null ? void 0 : _a.path) ? path12.resolve(Editor.Project.path) : path12.resolve(__dirname, "../../..");
   const serverName = "mcp-bridge-" + projectIdentity(root).slice(0, 12);
   const host = HttpServer.config.host || "127.0.0.1";
   const authority = host.includes(":") ? "[" + host + "]" : host;
@@ -1466,11 +1474,11 @@ function updatedClient(target, original) {
 }
 function scanMcpClients() {
   return targetPaths.map((target, id) => {
-    const isInstalled = !!target.file && fs15.existsSync(path11.dirname(target.file));
+    const isInstalled = !!target.file && fs16.existsSync(path12.dirname(target.file));
     let isConfigured = false, isError = false, error = "";
-    if (target.file && fs15.existsSync(target.file)) {
+    if (target.file && fs16.existsSync(target.file)) {
       try {
-        const raw = fs15.readFileSync(target.file, "utf8");
+        const raw = fs16.readFileSync(target.file, "utf8");
         isConfigured = updatedClient(target, raw) === raw;
       } catch (failure) {
         isError = true;
@@ -1490,13 +1498,13 @@ function injectMcpConfig(clientId) {
   for (const target of targets) {
     if (!target.file) continue;
     try {
-      const existed = fs15.existsSync(target.file), original = existed ? fs15.readFileSync(target.file) : void 0;
+      const existed = fs16.existsSync(target.file), original = existed ? fs16.readFileSync(target.file) : void 0;
       if (existed && !backupConfigFile(target.file, target.name)) {
         log += "\u5907\u4EFD\u5931\u8D25\uFF0C\u672A\u4FEE\u6539 " + target.name + "\n";
         continue;
       }
       const updated = updatedClient(target, original == null ? void 0 : original.toString("utf8"));
-      fs15.mkdirSync(path11.dirname(target.file), { recursive: true });
+      fs16.mkdirSync(path12.dirname(target.file), { recursive: true });
       atomicWrite(target.file, updated, original);
       log += "\u2705 [" + target.name + "] \u5DF2\u5199\u5165\u672C\u9879\u76EE\u4E13\u5C5E\u914D\u7F6E\uFF0C\u5176\u4ED6\u9879\u76EE\u6761\u76EE\u4FDD\u6301\u539F\u6837\u3002\n";
       if (target.format === "dsh") {
@@ -1510,7 +1518,7 @@ function injectMcpConfig(clientId) {
   }
   return log || (successCount ? "\u914D\u7F6E\u5B8C\u6210" : "\u672A\u627E\u5230\u6240\u9009\u5BA2\u6237\u7AEF");
 }
-var crypto8, fs15, path11, bridgeCommand, bridgeArgs, isWin, isMac, getAppdataPath, getMacAppSupportPath, getUserProfilePath, getAppDataDir, targetPaths;
+var crypto8, fs16, path12, bridgeCommand, bridgeArgs, isWin, isMac, getAppdataPath, getMacAppSupportPath, getUserProfilePath, getAppDataDir, targetPaths;
 var init_McpConfigurator = __esm({
   "src/McpConfigurator.ts"() {
     init_define_MCP_BRIDGE_BUILD();
@@ -1519,10 +1527,10 @@ var init_McpConfigurator = __esm({
     init_ProjectContext();
     init_HttpServer();
     crypto8 = __toESM(require("crypto"));
-    fs15 = __toESM(require("fs"));
-    path11 = __toESM(require("path"));
+    fs16 = __toESM(require("fs"));
+    path12 = __toESM(require("path"));
     bridgeCommand = "node";
-    bridgeArgs = [path11.resolve(__dirname, "mcp-proxy.js").replace(/\\/g, "/")];
+    bridgeArgs = [path12.resolve(__dirname, "mcp-proxy.js").replace(/\\/g, "/")];
     isWin = process.platform === "win32";
     isMac = process.platform === "darwin";
     getAppdataPath = () => process.env.APPDATA || (isWin ? process.env.USERPROFILE + "\\AppData\\Roaming" : "");
@@ -1530,37 +1538,37 @@ var init_McpConfigurator = __esm({
     getUserProfilePath = () => process.env.USERPROFILE || process.env.HOME || "";
     getAppDataDir = () => isWin ? getAppdataPath() : getMacAppSupportPath();
     targetPaths = [
-      { name: "Antigravity", file: path11.join(getUserProfilePath(), ".gemini", "config", "mcp_config.json") },
-      { name: "Cherry Studio", file: path11.join(getAppDataDir(), "cherry-studio", "mcp.json") },
-      { name: "Claude Code", file: path11.join(getUserProfilePath(), ".claude.json") },
-      { name: "Claude Desktop", file: path11.join(getAppDataDir(), "Claude", "claude_desktop_config.json") },
-      { name: "Cline", file: path11.join(getAppDataDir(), "Code", "User", "globalStorage", "saoudrizwan.claude-dev", "settings", "cline_mcp_settings.json") },
-      { name: "CodeBuddy CLI", file: path11.join(getUserProfilePath(), ".codebuddy", "mcp.json") },
-      { name: "CodeWhale", file: path11.join(getUserProfilePath(), ".codewhale", "mcp.json") },
-      { name: "Deepseek-TUI", file: path11.join(getUserProfilePath(), ".deepseek", "mcp.json") },
-      { name: "Codex", file: path11.join(getUserProfilePath(), ".codex", "config.toml"), format: "toml" },
-      { name: "Cursor", file: path11.join(getUserProfilePath(), ".cursor", "mcp.json") },
-      { name: "Gemini CLI", file: path11.join(getUserProfilePath(), ".gemini", "mcp.json") },
-      { name: "GitHub Copilot CLI", file: path11.join(getUserProfilePath(), ".config", "github-copilot", "mcp.json") },
-      { name: "Kilo Code", file: path11.join(getUserProfilePath(), ".kilo", "mcp.json") },
-      { name: "Kiro", file: path11.join(getUserProfilePath(), ".kiro", "mcp.json") },
-      { name: "OpenCode", file: path11.join(getUserProfilePath(), ".opencode", "mcp.json") },
-      { name: "Qwen Code", file: path11.join(getUserProfilePath(), ".qwen", "mcp.json") },
-      { name: "Rider GitHub Copilot", file: path11.join(getAppDataDir(), "JetBrains", "Rider", "github-copilot", "mcp.json") },
-      { name: "Roo Code", file: path11.join(getAppDataDir(), "Code", "User", "globalStorage", "rooveterinaryinc.roo-cline", "settings", "cline_mcp_settings.json") },
-      { name: "Trae", file: path11.join(getUserProfilePath(), ".trae", "mcp.json") },
-      { name: "Trae CN", file: path11.join(getUserProfilePath(), ".trae-cn", "mcp.json") },
-      { name: "VSCode GitHub Copilot", file: path11.join(getAppDataDir(), "Code", "User", "globalStorage", "github.copilot", "mcp.json") },
-      { name: "VSCode Insiders GitHub Copilot", file: path11.join(getAppDataDir(), "Code - Insiders", "User", "globalStorage", "github.copilot", "mcp.json") },
-      { name: "Windsurf", file: path11.join(getUserProfilePath(), ".codeium", "windsurf", "mcp_config.json") },
+      { name: "Antigravity", file: path12.join(getUserProfilePath(), ".gemini", "config", "mcp_config.json") },
+      { name: "Cherry Studio", file: path12.join(getAppDataDir(), "cherry-studio", "mcp.json") },
+      { name: "Claude Code", file: path12.join(getUserProfilePath(), ".claude.json") },
+      { name: "Claude Desktop", file: path12.join(getAppDataDir(), "Claude", "claude_desktop_config.json") },
+      { name: "Cline", file: path12.join(getAppDataDir(), "Code", "User", "globalStorage", "saoudrizwan.claude-dev", "settings", "cline_mcp_settings.json") },
+      { name: "CodeBuddy CLI", file: path12.join(getUserProfilePath(), ".codebuddy", "mcp.json") },
+      { name: "CodeWhale", file: path12.join(getUserProfilePath(), ".codewhale", "mcp.json") },
+      { name: "Deepseek-TUI", file: path12.join(getUserProfilePath(), ".deepseek", "mcp.json") },
+      { name: "Codex", file: path12.join(getUserProfilePath(), ".codex", "config.toml"), format: "toml" },
+      { name: "Cursor", file: path12.join(getUserProfilePath(), ".cursor", "mcp.json") },
+      { name: "Gemini CLI", file: path12.join(getUserProfilePath(), ".gemini", "mcp.json") },
+      { name: "GitHub Copilot CLI", file: path12.join(getUserProfilePath(), ".config", "github-copilot", "mcp.json") },
+      { name: "Kilo Code", file: path12.join(getUserProfilePath(), ".kilo", "mcp.json") },
+      { name: "Kiro", file: path12.join(getUserProfilePath(), ".kiro", "mcp.json") },
+      { name: "OpenCode", file: path12.join(getUserProfilePath(), ".opencode", "mcp.json") },
+      { name: "Qwen Code", file: path12.join(getUserProfilePath(), ".qwen", "mcp.json") },
+      { name: "Rider GitHub Copilot", file: path12.join(getAppDataDir(), "JetBrains", "Rider", "github-copilot", "mcp.json") },
+      { name: "Roo Code", file: path12.join(getAppDataDir(), "Code", "User", "globalStorage", "rooveterinaryinc.roo-cline", "settings", "cline_mcp_settings.json") },
+      { name: "Trae", file: path12.join(getUserProfilePath(), ".trae", "mcp.json") },
+      { name: "Trae CN", file: path12.join(getUserProfilePath(), ".trae-cn", "mcp.json") },
+      { name: "VSCode GitHub Copilot", file: path12.join(getAppDataDir(), "Code", "User", "globalStorage", "github.copilot", "mcp.json") },
+      { name: "VSCode Insiders GitHub Copilot", file: path12.join(getAppDataDir(), "Code - Insiders", "User", "globalStorage", "github.copilot", "mcp.json") },
+      { name: "Windsurf", file: path12.join(getUserProfilePath(), ".codeium", "windsurf", "mcp_config.json") },
       {
         name: "Zed",
-        file: isWin ? path11.join(getAppdataPath(), "Zed", "settings.json") : path11.join(getUserProfilePath(), ".config", "zed", "settings.json"),
+        file: isWin ? path12.join(getAppdataPath(), "Zed", "settings.json") : path12.join(getUserProfilePath(), ".config", "zed", "settings.json"),
         format: "json",
         mcpKey: "context_servers"
       }
     ];
-    targetPaths.push({ name: "DeepSeek Harness (DSH)", file: path11.join(projectConnection().root, ".dsh", "mcp-bridge.patch.json"), format: "dsh" });
+    targetPaths.push({ name: "DeepSeek Harness (DSH)", file: path12.join(projectConnection().root, ".dsh", "mcp-bridge.patch.json"), format: "dsh" });
   }
 });
 
@@ -1731,7 +1739,7 @@ function scriptToolDefinitions() {
     name,
     category: "execution",
     profile: name === "execute_javascript" ? "core" : "full",
-    description: "\u6267\u884C\u901A\u7528 JavaScript\uFF1B\u652F\u6301 return\u3001await\u3001run(env)\u3001module.exports \u51FD\u6570\u3002editor \u53EF\u8BBF\u95EE Editor/require/fs/path\uFF0Cscene \u53EF\u8BBF\u95EE cc/scene/director\u3002\u62E5\u6709\u7F16\u8F91\u5668\u8FDB\u7A0B\u6743\u9650\uFF0C\u975E\u5B89\u5168\u6C99\u7BB1\uFF1B\u8D85\u65F6\u4E0D\u4EE3\u8868\u53D6\u6D88\u526F\u4F5C\u7528\u3002",
+    description: "\u6267\u884C\u901A\u7528 JavaScript\uFF1B\u652F\u6301 return\u3001await\u3001run(env)\u3001module.exports \u51FD\u6570\u3002editor \u53EF\u8BBF\u95EE Editor/require/fs/path\uFF0Cscene \u53EF\u8BBF\u95EE cc/scene/director\uFF1B\u4E3B\u8FDB\u7A0B AssetDB \u67E5\u8BE2\u987B\u5728 editor \u6267\u884C\uFF0C2.4 \u6309 URL \u4F7F\u7528 Editor.assetdb.assetInfo(url)\uFF0C\u6309 UUID \u4F7F\u7528 assetInfoByUuid(uuid)\uFF0C\u4E0D\u5B58\u5728 assetInfoByUrl\uFF0CqueryInfoByUrl/Uuid \u4E0D\u4FDD\u8BC1\u53EF\u7528\u3002\u8C03\u7528\u524D\u7528 typeof \u6838\u5BF9 API\uFF1Bprocess/global \u672A\u76F4\u63A5\u6CE8\u5165\uFF0Ceditor \u9700\u7528 require('process')\u3002\u62E5\u6709\u7F16\u8F91\u5668\u8FDB\u7A0B\u6743\u9650\uFF0C\u975E\u5B89\u5168\u6C99\u7BB1\uFF1B\u8D85\u65F6\u4E0D\u4EE3\u8868\u53D6\u6D88\u526F\u4F5C\u7528\u3002",
     inputSchema: { type: "object", properties: {
       code: { type: "string", description: "JavaScript \u6E90\u7801\uFF0C\u6700\u591A 256KiB\u3002" },
       ...name === "execute_javascript" ? { context: { type: "string", enum: ["editor", "scene"] } } : {},
@@ -1746,6 +1754,13 @@ function validateJavascript(args) {
   if (args.safety_checks !== false && /\b(?:require\s*\(\s*['"](?:node:)?child_process['"]|process\s*\.\s*(?:exit|kill)\s*\(|fs\s*\.\s*(?:promises\s*\.\s*)?(?:rm|rmdir|unlink|truncate)(?:Sync)?\s*\()/.test(args.code)) {
     throw new Error("\u811A\u672C\u9759\u6001\u68C0\u67E5\u62D2\u7EDD\u5220\u9664\u6587\u4EF6\u3001\u9000\u51FA\u8FDB\u7A0B\u6216\u542F\u52A8\u5B50\u8FDB\u7A0B\uFF1B\u786E\u8BA4\u811A\u672C\u5185\u5BB9\u540E\u53EF\u4F20 safety_checks:false\u3002\u6B64\u68C0\u67E5\u4E0D\u662F\u5B89\u5168\u6C99\u7BB1");
   }
+}
+function scriptErrorMessage(error, context) {
+  let message = String((error == null ? void 0 : error.message) || error);
+  if (context === "editor" && /Editor\.assetdb\.(?:assetInfoByUrl|queryInfoByUrl|queryInfoByUuid) is not a function/.test(message)) {
+    message += "\uFF1BCreator 2.4 \u4E3B\u8FDB\u7A0B\u6309 URL \u67E5\u8BE2\u4F7F\u7528 Editor.assetdb.assetInfo(url)\uFF0C\u6309 UUID \u4F7F\u7528 Editor.assetdb.assetInfoByUuid(uuid)\u3002\u8C03\u7528\u524D\u8BF7\u7528 typeof \u6838\u5BF9\u65B9\u6CD5\uFF0C\u4E0D\u8981\u6839\u636E\u540D\u79F0\u731C\u6D4B API\u3002";
+  }
+  return message.slice(0, 4e3);
 }
 function startJavascript(args, environment) {
   var _a;
@@ -1783,7 +1798,7 @@ return module.exports == null ? null : (typeof module.exports !== "object" || Ob
   const completion = Promise.resolve(result).then((value) => {
     const safe = boundedValue(value === void 0 ? null : value, 1024 * 1024, 12);
     return { kind: SCRIPT_PACKET, data: safe.value, truncated: safe.truncated, execution: execution() };
-  }, (error) => ({ kind: SCRIPT_PACKET, data: null, error: { message: String((error == null ? void 0 : error.message) || error).slice(0, 4e3) }, execution: execution() })).then((packet) => {
+  }, (error) => ({ kind: SCRIPT_PACKET, data: null, error: { message: scriptErrorMessage(error, environment.context) }, execution: execution() })).then((packet) => {
     active = false;
     return packet;
   });
@@ -1793,7 +1808,25 @@ return module.exports == null ? null : (typeof module.exports !== "object" || Ob
 // src/tools/EditorScreenshot.ts
 init_ProjectFiles();
 init_EditorCapabilities();
-var EditorScreenshot = class {
+var visualChanges = [
+  "scene:dirty",
+  "scene:ready",
+  "scene:set-current-scene",
+  "scene:enter-prefab-edit-mode",
+  "scene:update-title",
+  "asset-db:asset-changed",
+  "asset-db:asset-uuid-changed",
+  "asset-db:assets-created",
+  "asset-db:assets-deleted",
+  "asset-db:assets-moved"
+];
+var _EditorScreenshot = class _EditorScreenshot {
+  static observeChanges(ipc) {
+    for (const event of visualChanges) ipc.on(event, this.onVisualChange);
+    return () => {
+      for (const event of visualChanges) ipc.removeListener(event, this.onVisualChange);
+    };
+  }
   static invalidate() {
     this.generation++;
     this.cached = null;
@@ -1810,6 +1843,7 @@ var EditorScreenshot = class {
     const format = args.format || "png", quality = (_d = args.quality) != null ? _d : 80;
     const key = JSON.stringify([maxWidth, format, quality, args.crop, !!args.centerViewport]);
     const respond = (data, metadata, cached, time) => args.includeMetadata ? { dataUrl: data, ...metadata, cached, cacheAgeMs: Math.max(0, Date.now() - time) } : data;
+    if (args.centerViewport) this.invalidate();
     const generation = this.generation;
     let settled = false, restoreAttempts = 0;
     const finish = (err, data) => {
@@ -1890,9 +1924,11 @@ var EditorScreenshot = class {
     } else capture();
   }
 };
-EditorScreenshot.generation = 0;
-EditorScreenshot.cached = null;
-EditorScreenshot.receipts = new CaptureReceipts();
+_EditorScreenshot.generation = 0;
+_EditorScreenshot.cached = null;
+_EditorScreenshot.receipts = new CaptureReceipts();
+_EditorScreenshot.onVisualChange = () => _EditorScreenshot.invalidate();
+var EditorScreenshot = _EditorScreenshot;
 function isMutatingCall(name, args) {
   const alias2 = resolveToolAlias(name, args);
   if (alias2.name !== name) return isMutatingCall(alias2.name, alias2.args);
@@ -2298,6 +2334,10 @@ init_ToolCapabilities();
 init_SceneCapabilities();
 init_ProjectFiles();
 init_EditorCapabilities();
+function uiAssetInsets() {
+  const required = ["top", "bottom", "left", "right"];
+  return { type: "object", properties: Object.fromEntries(required.map((side) => [side, { type: "integer", minimum: 0 }])), required };
+}
 var getToolsList = () => {
   const globalPrecautions = "\u3010AI \u5B89\u5168\u5B88\u5219\u3011: 1. \u6267\u884C\u4EFB\u4F55\u5199\u64CD\u4F5C\u524D\u5FC5\u987B\u5148\u901A\u8FC7 get_scene_hierarchy \u6216 manage_components(get) \u9A8C\u8BC1\u4E3B\u4F53\u5B58\u5728\u3002 2. \u4E25\u7981\u57FA\u4E8E\u5047\u8BBE\u76F2\u76EE\u731C\u6D4B\u5C5E\u6027\u540D\u3002 3. \u8D44\u6E90\u5C5E\u6027\uFF08\u5982 cc.Prefab\uFF09\u5FC5\u987B\u901A\u8FC7 UUID \u8FDB\u884C\u8D4B\u503C\u3002 4. \u4E25\u7981\u9891\u7E41\u5237\u65B0\u5168\u5C40\u8D44\u6E90 (refresh_editor)\uFF0C\u5FC5\u987B\u901A\u8FC7 properties.path \u6307\u5B9A\u5177\u4F53\u4FEE\u6539\u7684\u6587\u4EF6\u6216\u76EE\u5F55\u4EE5\u9632\u6B62\u7F16\u8F91\u5668\u957F\u671F\u5361\u6B7B\u3002";
   const base = [
@@ -2351,7 +2391,7 @@ var getToolsList = () => {
     },
     {
       name: "get_scene_hierarchy",
-      description: `\u83B7\u53D6\u5F53\u524D\u573A\u666F\u7684\u8282\u70B9\u6811\u7ED3\u6784\uFF08\u5305\u542B UUID\u3001\u540D\u79F0\u3001\u5B50\u8282\u70B9\u6570\uFF09\u3002\u82E5\u8981\u67E5\u8BE2\u8282\u70B9\u7EC4\u4EF6\u8BE6\u60C5\u7B49\uFF0C\u8BF7\u4F7F\u7528 manage_components\u3002`,
+      description: `\u83B7\u53D6\u5F53\u524D\u573A\u666F\u7684\u8282\u70B9\u6811\u7ED3\u6784\uFF08\u5305\u542B UUID\u3001\u540D\u79F0\u3001\u5B50\u8282\u70B9\u6570\u548C editState.sceneContext\uFF09\u3002\u6253\u5F00/\u5173\u95ED\u9884\u5236\u4F53\u6216\u5207\u6362\u573A\u666F\u540E\u5FC5\u987B\u4E22\u5F03\u65E7\u8282\u70B9 ID\uFF0C\u5148\u4E0D\u5E26 nodeId \u91CD\u65B0\u67E5\u8BE2\u3002\u67E5\u8BE2\u5931\u8D25\u987B\u505C\u6B62\u540E\u7EED\u4F9D\u8D56\u8C03\u7528\u3002`,
       inputSchema: {
         type: "object",
         properties: {
@@ -2419,7 +2459,7 @@ var getToolsList = () => {
     },
     {
       name: "open_scene",
-      description: `\u6253\u5F00\u573A\u666F\u6587\u4EF6\u3002\u6CE8\u610F\uFF1A\u8FD9\u662F\u4E00\u4E2A\u5F02\u6B65\u4E14\u8017\u65F6\u7684\u64CD\u4F5C\uFF0C\u6253\u5F00\u540E\u8BF7\u7B49\u5F85\u51E0\u79D2\u3002\u91CD\u8981\uFF1A\u5982\u679C\u662F\u65B0\u521B\u5EFA\u6216\u7A7A\u7684\u573A\u666F\uFF0C\u8BF7\u52A1\u5FC5\u5148\u521B\u5EFA\u5E76\u521D\u59CB\u5316\u57FA\u7840\u8282\u70B9\uFF08Canvas/Camera\uFF09\u3002`,
+      description: `\u6253\u5F00\u573A\u666F\u5E76\u7B49\u5F85\u76EE\u6807\u6839\u8282\u70B9\u5C31\u7EEA\u3002\u76EE\u6807\u5DF2\u7ECF\u6253\u5F00\u65F6\u8FD4\u56DE alreadyOpen:true\uFF0C\u7EE7\u7EED\u4F7F\u7528\u5F53\u524D\u5B9E\u4F8B\uFF1B\u9700\u91CD\u5F00\u65F6\u5148\u5207\u6362\u5230\u53E6\u4E00\u573A\u666F\u3002\u5207\u6362\u65F6\u4E22\u5F03\u65E7\u8282\u70B9 ID\uFF0C\u4ECE\u56DE\u6267\u7684 sceneContext \u548C\u5F53\u524D\u5C42\u7EA7\u91CD\u65B0\u5B9A\u4F4D\u3002uuid \u662F\u8D44\u6E90 UUID\u3002`,
       inputSchema: {
         type: "object",
         properties: {
@@ -2433,7 +2473,7 @@ var getToolsList = () => {
     },
     {
       name: "open_prefab",
-      description: `\u5728\u7F16\u8F91\u5668\u4E2D\u6253\u5F00\u9884\u5236\u4F53\u6587\u4EF6\u8FDB\u5165\u7F16\u8F91\u6A21\u5F0F\u3002\u6CE8\u610F\uFF1A\u8FD9\u662F\u4E00\u4E2A\u5F02\u6B65\u64CD\u4F5C\uFF0C\u6253\u5F00\u540E\u8BF7\u7B49\u5F85\u51E0\u79D2\u3002`,
+      description: `\u6253\u5F00\u9884\u5236\u4F53\u5E76\u7B49\u5F85\u76EE\u6807\u6839\u8282\u70B9\u5C31\u7EEA\u3002\u76EE\u6807\u5DF2\u7ECF\u6253\u5F00\u65F6\u8FD4\u56DE alreadyOpen:true\uFF1B\u9700\u91CD\u5F00\u65F6\u5148\u4FDD\u5B58\u5E76 close_prefab\uFF0C\u518D open_prefab\u3002\u5173\u5F00\u540E\u4E22\u5F03\u65E7\u8282\u70B9 ID\uFF0C\u6309\u65B0\u7684 sceneContext \u4E0E\u5C42\u7EA7\u91CD\u65B0\u5B9A\u4F4D\u3002uuid \u662F\u8D44\u6E90 UUID\uFF0CrootNodeId \u662F\u5F53\u524D\u5B9E\u4F8B\u8282\u70B9 ID\u3002`,
       inputSchema: {
         type: "object",
         properties: {
@@ -2956,11 +2996,25 @@ var getToolsList = () => {
     },
     {
       name: "inspect_asset_dependencies",
-      description: "\u53EA\u8BFB\u68C0\u67E5\u5F53\u524D assets \u4E2D prefab/fire/anim/mtl/json \u7684\u5E8F\u5217\u5316 __uuid__ \u4F9D\u8D56\uFF0C\u8FD4\u56DE\u5F15\u7528\u4F4D\u7F6E\u3001UUID\u3001AssetDB URL \u548C\u7F3A\u5931\u9879\uFF1Bcomplete:false \u4E0D\u80FD\u4F5C\u4E3A\u6821\u9A8C\u901A\u8FC7\uFF0C\u4E0D\u9A8C\u8BC1\u8FD0\u884C\u65F6\u52A8\u6001\u52A0\u8F7D\u6216\u8D44\u6E90\u5206\u5305\u89C4\u5219\u3002",
+      description: "\u53EA\u8BFB\u68C0\u67E5 prefab/fire/anim/mtl/json \u7684\u5E8F\u5217\u5316 UUID \u4F9D\u8D56\u3002\u6309 nextOffset \u548C sourceSha256 \u7EED\u9875\uFF0CmissingCount \u662F\u672C\u9875\u6570\u91CF\u3002\u6BCF\u4E2A UUID \u6700\u591A\u8FD4\u56DE 10 \u4E2A\u4F4D\u7F6E\uFF0C\u5E76\u6807\u8BB0\u603B\u4F4D\u7F6E\u6570\u53CA\u622A\u65AD\u3002complete:false \u65F6\u987B\u6838\u5BF9\u5168\u90E8\u9875\u3002",
       inputSchema: { type: "object", properties: {
         target: { type: "string", description: "\u8D44\u6E90 UUID \u6216 db://assets/ \u6587\u4EF6 URL" },
-        limit: { type: "integer", minimum: 1, maximum: 2e3, description: "\u68C0\u67E5\u4E0D\u540C\u4F9D\u8D56\u7684\u4E0A\u9650\uFF0C\u9ED8\u8BA4500" }
+        limit: { type: "integer", minimum: 1, maximum: 2e3, description: "\u6BCF\u9875\u4E0D\u540C UUID \u6570\uFF0C\u9ED8\u8BA4 500" },
+        offset: { type: "integer", minimum: 0, maximum: 1e5 },
+        sourceSha256: { type: "string", description: "\u7EED\u9875\u65F6\u4F20\u524D\u4E00\u9875\u7684\u6E90\u6587\u4EF6 SHA-256\uFF0C\u68C0\u6D4B\u5206\u9875\u671F\u95F4\u7684\u53D8\u66F4" }
       }, required: ["target"] }
+    },
+    {
+      name: "inspect_ui_assets",
+      description: "\u53EA\u8BFB\u9884\u68C0 Creator 2.4 \u72EC\u7ACB PNG \u5207\u56FE\uFF0C\u9010\u9879\u8FD4\u56DE SpriteFrame \u5BFC\u5165\u8EAB\u4EFD\u3001\u88C1\u5207\u548C\u4E5D\u5BAB\u683C\u5143\u6570\u636E\u3001\u6309\u5BFC\u5165\u9608\u503C\u5B9E\u6D4B\u7684 PNG \u900F\u660E\u7559\u8FB9\u53CA\u95EE\u9898\u3002\u53EA\u63A5\u53D7\u5F53\u524D assets \u4E0B\u7684\u6E90 PNG\u3002",
+      inputSchema: { type: "object", properties: {
+        entries: { type: "array", minItems: 1, maxItems: 50, items: { type: "object", properties: {
+          path: { type: "string", description: "\u6E90 PNG \u7684 db://assets/ URL" },
+          frameUuid: { type: "string", description: "\u671F\u671B\u7684 SpriteFrame \u5B50\u8D44\u6E90 UUID\uFF1B\u5F53\u6E90\u56FE\u6709\u591A\u4E2A\u5E27\u65F6\u5FC5\u586B" },
+          border: uiAssetInsets(),
+          padding: uiAssetInsets()
+        }, required: ["path"] } }
+      }, required: ["entries"] }
     },
     {
       name: "find_references",
@@ -3086,14 +3140,139 @@ var getToolsList = () => {
       }
     }
   ];
+  const guarded = /* @__PURE__ */ new Set([
+    "get_scene_hierarchy",
+    "manage_components",
+    "update_node_transform",
+    "create_node",
+    "create_prefab",
+    "prefab_management",
+    "button_events",
+    "manage_animation",
+    "save_scene",
+    "save_prefab",
+    "close_prefab",
+    "batch_execute"
+  ]);
   return [...base, ...granularTools(base), ...scriptToolDefinitions(), ...sceneCapabilityDefinitions(), ...projectFileDefinitions(), ...editorCapabilityDefinitions()].map((tool) => capabilityMetadata({ ...tool, inputSchema: {
     ...tool.inputSchema,
-    properties: { ...tool.inputSchema.properties, expected_context: { type: "string", description: "\u72EC\u7ACB\u6838\u5BF9\u9879\u76EE\u540E\u53D6\u5F97\u7684\u5B9E\u4F8B\u51ED\u8BC1\uFF1B\u7F16\u8F91\u5668\u91CD\u8F7D\u540E\u987B\u91CD\u65B0\u7ED1\u5B9A" } }
+    properties: {
+      ...tool.inputSchema.properties,
+      expected_context: { type: "string", description: "\u72EC\u7ACB\u6838\u5BF9\u9879\u76EE\u540E\u53D6\u5F97\u7684\u5B9E\u4F8B\u51ED\u8BC1\uFF1B\u7F16\u8F91\u5668\u91CD\u8F7D\u540E\u987B\u91CD\u65B0\u7ED1\u5B9A" },
+      ...guarded.has(tool.aliasFor || tool.name) || isSceneCapability(tool.name) ? {
+        expected_scene_context: { type: "string", description: "\u4F7F\u7528\u6700\u8FD1\u6253\u5F00\u56DE\u6267\u7684 sceneContext \u6216\u5C42\u7EA7\u7684 editState.sceneContext\uFF1B\u53D8\u5316\u65F6\u62D2\u7EDD\u6267\u884C\uFF0C\u987B\u91CD\u65B0\u5B9A\u4F4D\u8282\u70B9\uFF0C\u7981\u6B62\u76F2\u76EE\u91CD\u8BD5" }
+      } : {}
+    }
   } }));
 };
 
 // src/tools/ToolDispatcher.ts
 init_define_MCP_BRIDGE_BUILD();
+
+// src/tools/UiAssetPreflight.ts
+init_define_MCP_BRIDGE_BUILD();
+var fs5 = __toESM(require("fs"));
+var path4 = __toESM(require("path"));
+init_AssetUrl();
+init_AtomicFile();
+var sides = ["top", "bottom", "left", "right"];
+var MAX_PIXELS = 16 * 1024 * 1024;
+function alphaBounds(bitmap, width, height, threshold) {
+  let left = width, right = -1, top = height, bottom = -1;
+  for (let y = 0, index = 3; y < height; y++) {
+    for (let x = 0; x < width; x++, index += 4) {
+      if (bitmap[index] <= threshold) continue;
+      left = Math.min(left, x);
+      right = Math.max(right, x);
+      top = Math.min(top, y);
+      bottom = y;
+    }
+  }
+  return right < 0 ? null : { top, bottom: height - bottom - 1, left, right: width - right - 1 };
+}
+async function inspectUiAssets(args, db, nativeImage) {
+  var _a, _b;
+  if (!Array.isArray(args.entries) || args.entries.length < 1 || args.entries.length > 50) throw new Error("entries \u5FC5\u987B\u5305\u542B 1\u201350 \u9879");
+  const root = await fs5.promises.realpath(db.urlToFspath("db://assets"));
+  const entries = [];
+  let pixelsRemaining = MAX_PIXELS;
+  for (const expected of args.entries) {
+    const report = { path: expected.path, issues: [], notes: [] };
+    entries.push(report);
+    const issue = (code, detail) => report.issues.push(detail === void 0 ? { code } : { code, detail });
+    try {
+      const url = validateAssetUrl(expected.path);
+      if (!/\.png$/i.test(url)) throw new Error("\u8BF7\u9009\u62E9\u72EC\u7ACB PNG \u7EB9\u7406\u7684 db://assets/ URL");
+      const file = await fs5.promises.realpath(db.urlToFspath(url));
+      const relative6 = path4.relative(root, file);
+      if (!relative6 || relative6 === ".." || relative6.startsWith(".." + path4.sep) || path4.isAbsolute(relative6)) throw new Error("\u56FE\u7247\u8D85\u51FA\u5F53\u524D assets \u76EE\u5F55");
+      const metaFile = await fs5.promises.realpath(file + ".meta");
+      if (metaFile !== file + ".meta") throw new Error("\u4E0D\u652F\u6301\u6307\u5411\u5176\u4ED6\u4F4D\u7F6E\u7684 .meta");
+      const meta = JSON.parse((await readBounded(metaFile, 1024 * 1024)).toString("utf8"));
+      report.textureUuid = meta.uuid;
+      const texture = db.assetInfo(url);
+      if (meta.importer !== "texture" || (texture == null ? void 0 : texture.type) !== "texture" || (texture == null ? void 0 : texture.uuid) !== meta.uuid) issue("TEXTURE_NOT_IMPORTED");
+      const frames = Object.entries(meta.subMetas || {}).filter(([, frame2]) => (frame2 == null ? void 0 : frame2.importer) === "sprite-frame");
+      const selected = expected.frameUuid ? frames.find(([, frame2]) => frame2.uuid === expected.frameUuid) : frames.length === 1 ? frames[0] : null;
+      if (!selected) {
+        issue(
+          frames.length > 1 && !expected.frameUuid ? "SPRITE_FRAME_AMBIGUOUS" : "SPRITE_FRAME_MISSING",
+          frames.map(([name2, frame2]) => ({ name: name2, uuid: frame2.uuid }))
+        );
+        continue;
+      }
+      const [name, frame] = selected;
+      const registered = frame.uuid && db.assetInfoByUuid(frame.uuid);
+      report.frame = { name, uuid: frame.uuid, url: (_a = registered == null ? void 0 : registered.url) != null ? _a : null, imported: (registered == null ? void 0 : registered.type) === "sprite-frame" && (registered == null ? void 0 : registered.uuid) === frame.uuid && (registered == null ? void 0 : registered.url) === url + "/" + name && frame.rawTextureUuid === meta.uuid };
+      if (!report.frame.imported) issue("SPRITE_FRAME_NOT_IMPORTED");
+      const border = Object.fromEntries(sides.map((side) => [side, frame["border" + side[0].toUpperCase() + side.slice(1)]]));
+      const trim = { x: frame.trimX, y: frame.trimY, width: frame.width, height: frame.height, mode: frame.trimType, threshold: frame.trimThreshold };
+      const raw = { width: frame.rawWidth, height: frame.rawHeight };
+      Object.assign(report.frame, { border, trim, raw });
+      const bytes = await readBounded(file, 16 * 1024 * 1024);
+      const size = encodedSize(bytes, "png");
+      if (!(size == null ? void 0 : size.width) || !size.height) throw new Error("\u65E0\u6548 PNG \u5C3A\u5BF8");
+      report.sourceSize = size;
+      if (size.width !== raw.width || size.height !== raw.height) issue("RAW_SIZE_MISMATCH");
+      const trimValid = [trim.x, trim.y, trim.width, trim.height].every(Number.isSafeInteger) && trim.x >= 0 && trim.y >= 0 && trim.width > 0 && trim.height > 0 && trim.x + trim.width <= size.width && trim.y + trim.height <= size.height;
+      if (!trimValid) issue("INVALID_TRIM_RECT");
+      if (!sides.every((side) => Number.isFinite(border[side]) && border[side] >= 0) || border.left + border.right > trim.width || border.top + border.bottom > trim.height) issue("INVALID_NINE_SLICE");
+      if (expected.border && sides.some((side) => border[side] !== expected.border[side])) issue("NINE_SLICE_MISMATCH");
+      const pixelCount = size.width * size.height;
+      if (pixelCount > pixelsRemaining) {
+        issue("ALPHA_PIXEL_BUDGET_EXCEEDED");
+        continue;
+      }
+      pixelsRemaining -= pixelCount;
+      const threshold = (_b = trim.threshold) != null ? _b : 1;
+      if (!Number.isInteger(threshold) || threshold < 0 || threshold > 255) {
+        issue("INVALID_TRIM_THRESHOLD");
+        continue;
+      }
+      const image = nativeImage.createFromBuffer(bytes, { scaleFactor: 1 });
+      const decoded = image.getSize();
+      if (decoded.width !== size.width || decoded.height !== size.height) throw new Error("PNG \u89E3\u7801\u5C3A\u5BF8\u4E0D\u4E00\u81F4");
+      const bitmap = image.getBitmap();
+      if (bitmap.length !== pixelCount * 4) throw new Error("PNG \u89E3\u7801\u50CF\u7D20\u683C\u5F0F\u65E0\u6CD5\u786E\u8BA4");
+      const padding = alphaBounds(bitmap, size.width, size.height, threshold);
+      report.alpha = { threshold, padding };
+      if (!padding) {
+        issue("NO_VISIBLE_PIXELS");
+        continue;
+      }
+      if (expected.padding && sides.some((side) => padding[side] !== expected.padding[side])) issue("TRANSPARENT_PADDING_MISMATCH");
+      if (trimValid && trim.mode === "auto" && !frame.rotated && (padding.left !== trim.x || padding.top !== trim.y || size.width - padding.left - padding.right !== trim.width || size.height - padding.top - padding.bottom !== trim.height)) {
+        report.notes.push({ code: "AUTO_TRIM_DIFFERS_FROM_ALPHA" });
+      }
+    } catch (err) {
+      issue("ASSET_UNAVAILABLE", String(err.message || err));
+    }
+  }
+  const failed = entries.filter((entry) => entry.issues.length > 0).length;
+  return { ok: failed === 0, failed, entries };
+}
+
+// src/tools/ToolDispatcher.ts
 init_ProjectContext();
 init_AtomicFile();
 
@@ -3342,8 +3521,8 @@ function validateExposedCall(name, args, tools) {
 
 // src/tools/ToolPresetStore.ts
 init_define_MCP_BRIDGE_BUILD();
-var fs5 = __toESM(require("fs"));
-var path4 = __toESM(require("path"));
+var fs6 = __toESM(require("fs"));
+var path5 = __toESM(require("path"));
 init_AtomicFile();
 
 // src/tools/ToolProfiles.ts
@@ -3375,6 +3554,7 @@ var UI_TOOLS = /* @__PURE__ */ new Set([
   "capture_editor_screenshot",
   "resolve_capture_coordinates",
   "inspect_asset_dependencies",
+  "inspect_ui_assets",
   "manage_asset",
   "check_asset_ready",
   "button_events",
@@ -3428,19 +3608,19 @@ function presetEnvironment(item) {
   return { MCP_BRIDGE_TOOL_PROFILE: item.profile, MCP_BRIDGE_ENABLED_TOOLS: item.enabled.join(","), MCP_BRIDGE_DISABLED_TOOLS: item.disabled.join(","), MCP_BRIDGE_TOOL_ACTIONS: JSON.stringify(item.actions || {}) };
 }
 function readToolPresets(project, tools) {
-  const file = project && path4.join(project, "settings", filename);
-  if (!file || !fs5.existsSync(file)) return { version: 1, active: "\u5168\u90E8", presets: [
+  const file = project && path5.join(project, "settings", filename);
+  if (!file || !fs6.existsSync(file)) return { version: 1, active: "\u5168\u90E8", presets: [
     { name: "\u5168\u90E8", profile: "full", enabled: [], disabled: [] },
     { name: "UI", profile: "ui", enabled: [], disabled: [] }
   ] };
-  if (fs5.statSync(file).size > 128 * 1024) throw new Error("\u5DE5\u5177\u9884\u8BBE\u6587\u4EF6\u8D85\u8FC7128KiB");
-  return validateToolPresets(JSON.parse(fs5.readFileSync(file, "utf8")), tools);
+  if (fs6.statSync(file).size > 128 * 1024) throw new Error("\u5DE5\u5177\u9884\u8BBE\u6587\u4EF6\u8D85\u8FC7128KiB");
+  return validateToolPresets(JSON.parse(fs6.readFileSync(file, "utf8")), tools);
 }
 function saveToolPresets(project, value, tools) {
   const state = validateToolPresets(value, tools);
-  const dir = path4.join(project, "settings");
-  fs5.mkdirSync(dir, { recursive: true });
-  const file = path4.join(dir, filename), previous = fs5.existsSync(file) ? fs5.readFileSync(file) : void 0;
+  const dir = path5.join(project, "settings");
+  fs6.mkdirSync(dir, { recursive: true });
+  const file = path5.join(dir, filename), previous = fs6.existsSync(file) ? fs6.readFileSync(file) : void 0;
   atomicWrite(file, JSON.stringify(state, null, 2) + "\n", previous);
   return state;
 }
@@ -3457,7 +3637,7 @@ init_SceneCapabilities();
 init_ProjectFiles();
 init_EditorCapabilities();
 init_ProjectContext();
-var fs13 = __toESM(require("fs"));
+var fs14 = __toESM(require("fs"));
 var pathModule2 = __toESM(require("path"));
 var crypto7 = __toESM(require("crypto"));
 init_Logger();
@@ -3465,7 +3645,7 @@ init_Logger();
 // src/utils/AssetPatcher.ts
 init_define_MCP_BRIDGE_BUILD();
 init_AssetUrl();
-var fs6 = __toESM(require("fs"));
+var fs7 = __toESM(require("fs"));
 var os = __toESM(require("os"));
 var pathMod = __toESM(require("path"));
 var crypto3 = __toESM(require("crypto"));
@@ -3493,11 +3673,11 @@ var AssetPatcher = class _AssetPatcher {
    */
   static fixPrefabRootFileId(prefabFspath) {
     try {
-      if (!fs6.existsSync(prefabFspath)) {
+      if (!fs7.existsSync(prefabFspath)) {
         Logger.warn(`[fixPrefabRootFileId] \u9884\u5236\u4F53\u6587\u4EF6\u4E0D\u5B58\u5728: ${prefabFspath}`);
         return false;
       }
-      const content = fs6.readFileSync(prefabFspath, "utf8");
+      const content = fs7.readFileSync(prefabFspath, "utf8");
       const data = JSON.parse(content);
       if (!Array.isArray(data) || data.length === 0) {
         Logger.warn(`[fixPrefabRootFileId] \u9884\u5236\u4F53\u5185\u5BB9\u683C\u5F0F\u5F02\u5E38`);
@@ -3521,7 +3701,7 @@ var AssetPatcher = class _AssetPatcher {
         return false;
       }
       if (_AssetPatcher.fixPrefabRootFileIdData(data)) {
-        fs6.writeFileSync(prefabFspath, JSON.stringify(data, null, 2), "utf8");
+        fs7.writeFileSync(prefabFspath, JSON.stringify(data, null, 2), "utf8");
         Logger.success(`[fixPrefabRootFileId] \u5DF2\u4FEE\u590D\u6839\u8282\u70B9 fileId: ${prefabInfo.fileId}`);
         return true;
       }
@@ -3534,15 +3714,18 @@ var AssetPatcher = class _AssetPatcher {
   /**
    * 安全创建资源 (V8 完美原子级联方案)
    */
-  static safeCreateAsset(path12, content, originalCallback, postCreateModifier = null) {
+  static safeCreateDirectory(path13, callback) {
+    _AssetPatcher.safeCreateAsset(path13, null, callback);
+  }
+  static safeCreateAsset(path13, content, originalCallback, postCreateModifier = null) {
     try {
-      validateAssetUrl(path12);
+      validateAssetUrl(path13);
     } catch (err) {
       originalCallback(err);
       return;
     }
-    const fileName = path12.substring(path12.lastIndexOf("/") + 1);
-    let currentUrl = path12.substring(0, path12.lastIndexOf("/"));
+    const fileName = path13.substring(path13.lastIndexOf("/") + 1);
+    let currentUrl = path13.substring(0, path13.lastIndexOf("/"));
     let missingDirs = [];
     while (currentUrl !== "db://assets" && currentUrl !== "db://internal" && currentUrl !== "db://") {
       if (Editor.assetdb.exists(currentUrl)) {
@@ -3560,12 +3743,13 @@ var AssetPatcher = class _AssetPatcher {
       deepTempPath = pathMod.join(deepTempPath, missingDirs[i]);
     }
     try {
-      fs6.mkdirSync(deepTempPath, { recursive: true });
+      fs7.mkdirSync(deepTempPath, { recursive: true });
       const fileTempPath = pathMod.join(deepTempPath, fileName);
-      fs6.writeFileSync(fileTempPath, content);
+      if (content === null) fs7.mkdirSync(fileTempPath);
+      else fs7.writeFileSync(fileTempPath, content);
     } catch (e) {
       try {
-        fs6.rmdirSync(tempBase, { recursive: true });
+        fs7.rmSync(tempBase, { recursive: true, force: true });
       } catch (_) {
       }
       return originalCallback(`\u5728\u4E34\u65F6\u9694\u79BB\u533A\u5199\u5165\u6587\u4EF6\u5931\u8D25: ${e.message}`);
@@ -3576,15 +3760,15 @@ var AssetPatcher = class _AssetPatcher {
     const deadline = setTimeout(() => {
       if (finished) return;
       reported = true;
-      CommandQueue.blockPending(`\u8D44\u6E90\u5BFC\u5165\u5C1A\u672A\u786E\u8BA4: ${path12}\uFF0C\u7981\u6B62\u76F4\u63A5\u91CD\u8BD5`);
-      originalCallback(`\u8D44\u6E90\u5BFC\u5165\u8D85\u65F6\uFF0C\u7ED3\u679C\u672A\u77E5\uFF0C\u540E\u7EED\u64CD\u4F5C\u5DF2\u6682\u505C: ${path12}`);
+      CommandQueue.blockPending(`\u8D44\u6E90\u5BFC\u5165\u5C1A\u672A\u786E\u8BA4: ${path13}\uFF0C\u7981\u6B62\u76F4\u63A5\u91CD\u8BD5`);
+      originalCallback(`\u8D44\u6E90\u5BFC\u5165\u8D85\u65F6\uFF0C\u7ED3\u679C\u672A\u77E5\uFF0C\u540E\u7EED\u64CD\u4F5C\u5DF2\u6682\u505C: ${path13}`);
     }, 3e4);
     const doneCreate = (err, msg) => {
       if (finished) return;
       finished = true;
       clearTimeout(deadline);
       try {
-        fs6.rmdirSync(tempBase, { recursive: true });
+        fs7.rmSync(tempBase, { recursive: true, force: true });
       } catch (e) {
       }
       try {
@@ -3605,7 +3789,7 @@ var AssetPatcher = class _AssetPatcher {
             doneCreate(err);
           }
         } else {
-          doneCreate(null, `\u8D44\u6E90\u5DF2\u5B89\u5168\u539F\u751F\u5BFC\u5165: ${path12}`);
+          doneCreate(null, `\u8D44\u6E90\u5DF2\u5B89\u5168\u539F\u751F\u5BFC\u5165: ${path13}`);
         }
       });
     } catch (err) {
@@ -3616,10 +3800,10 @@ var AssetPatcher = class _AssetPatcher {
 
 // src/utils/OfflinePrefabEditor.ts
 init_define_MCP_BRIDGE_BUILD();
-var fs7 = __toESM(require("fs"));
+var fs8 = __toESM(require("fs"));
 var crypto4 = __toESM(require("crypto"));
 init_Logger();
-var path5 = __toESM(require("path"));
+var path6 = __toESM(require("path"));
 init_SerializedValidation();
 var OfflinePrefabEditor = class {
   /**
@@ -3647,9 +3831,9 @@ var OfflinePrefabEditor = class {
     const createdDirs = [];
     try {
       if (!Array.isArray(operations) || operations.length > 1e3) throw new Error("operations \u5FC5\u987B\u4E3A\u6700\u591A1000\u9879\u6570\u7EC4");
-      const existed = fs7.existsSync(prefabFsPath);
-      if (existed && fs7.statSync(prefabFsPath).size > 32 * 1024 * 1024) throw new Error("\u79BB\u7EBF\u8D44\u6E90\u8D85\u8FC732MiB\u4E0A\u9650\uFF0C\u8BF7\u62C6\u5206\u5904\u7406");
-      const content = existed ? fs7.readFileSync(prefabFsPath, "utf8") : null;
+      const existed = fs8.existsSync(prefabFsPath);
+      if (existed && fs8.statSync(prefabFsPath).size > 32 * 1024 * 1024) throw new Error("\u79BB\u7EBF\u8D44\u6E90\u8D85\u8FC732MiB\u4E0A\u9650\uFF0C\u8BF7\u62C6\u5206\u5904\u7406");
+      const content = existed ? fs8.readFileSync(prefabFsPath, "utf8") : null;
       const first = operations[0];
       if (!existed && (!createMode || (first == null ? void 0 : first.action) !== "add_node" || first.targetPath && first.targetPath !== "/")) {
         throw new Error("\u6587\u4EF6\u4E0D\u5B58\u5728\uFF0C\u4E14\u4E0D\u6EE1\u8DB3\u81EA\u52A8\u65B0\u5EFA\u6761\u4EF6\uFF08\u9996\u9879\u9700\u4E3A add_node \u4E14 targetPath \u4E3A\u7A7A/\u6839\uFF09");
@@ -3666,23 +3850,23 @@ var OfflinePrefabEditor = class {
       const validation = assertSerializedAsset(data);
       const output = JSON.stringify(data, null, 2);
       if (Buffer.byteLength(output) > 32 * 1024 * 1024) throw new Error("\u4FEE\u6539\u7ED3\u679C\u8D85\u8FC732MiB\u4E0A\u9650\uFF0C\u672A\u63D0\u4EA4");
-      let parent = path5.dirname(prefabFsPath);
+      let parent = path6.dirname(prefabFsPath);
       const missing = [];
-      while (!fs7.existsSync(parent)) {
+      while (!fs8.existsSync(parent)) {
         missing.unshift(parent);
-        parent = path5.dirname(parent);
+        parent = path6.dirname(parent);
       }
       for (const dir of missing) {
-        fs7.mkdirSync(dir);
+        fs8.mkdirSync(dir);
         createdDirs.push(dir);
       }
-      tempPath = path5.join(path5.dirname(prefabFsPath), ".mcp-" + path5.basename(prefabFsPath) + "-" + crypto4.randomBytes(8).toString("hex") + ".tmp");
-      fs7.writeFileSync(tempPath, output, { encoding: "utf8", flag: "wx" });
+      tempPath = path6.join(path6.dirname(prefabFsPath), ".mcp-" + path6.basename(prefabFsPath) + "-" + crypto4.randomBytes(8).toString("hex") + ".tmp");
+      fs8.writeFileSync(tempPath, output, { encoding: "utf8", flag: "wx" });
       if (existed) {
-        if (fs7.readFileSync(prefabFsPath, "utf8") !== content) throw new Error("\u63D0\u4EA4\u524D\u8D44\u6E90\u5DF2\u88AB\u5916\u90E8\u4FEE\u6539\uFF0C\u672A\u8986\u76D6\u76EE\u6807");
-        fs7.renameSync(tempPath, prefabFsPath);
+        if (fs8.readFileSync(prefabFsPath, "utf8") !== content) throw new Error("\u63D0\u4EA4\u524D\u8D44\u6E90\u5DF2\u88AB\u5916\u90E8\u4FEE\u6539\uFF0C\u672A\u8986\u76D6\u76EE\u6807");
+        fs8.renameSync(tempPath, prefabFsPath);
       } else {
-        fs7.linkSync(tempPath, prefabFsPath);
+        fs8.linkSync(tempPath, prefabFsPath);
       }
       return { success: true, validation };
     } catch (e) {
@@ -3690,13 +3874,13 @@ var OfflinePrefabEditor = class {
       return { success: false, error: e.message };
     } finally {
       try {
-        if (tempPath && fs7.existsSync(tempPath)) fs7.unlinkSync(tempPath);
+        if (tempPath && fs8.existsSync(tempPath)) fs8.unlinkSync(tempPath);
       } catch (e) {
         Logger.warn(`[OfflineEditor] \u4E34\u65F6\u6587\u4EF6\u6E05\u7406\u5931\u8D25: ${tempPath}: ${e.message}`);
       }
       for (const dir of createdDirs.reverse()) {
         try {
-          fs7.rmdirSync(dir);
+          fs8.rmdirSync(dir);
         } catch (_) {
         }
       }
@@ -3873,7 +4057,7 @@ var OfflinePrefabEditor = class {
    * @param path 相对根节点的检索路径，如 "RootNode/Body/Label"
    * @returns 目标节点在 data 数组中的索引值
    */
-  static findNodeByPath(data, path12) {
+  static findNodeByPath(data, path13) {
     const rootEntry = data[0];
     if (!rootEntry) {
       throw new Error("\u683C\u5F0F\u9519\u8BEF\uFF1A\u6570\u7EC4\u9996\u4F4D\u672A\u627E\u5230\u6709\u6548\u58F0\u660E\u5165\u53E3");
@@ -3887,10 +4071,10 @@ var OfflinePrefabEditor = class {
     } else {
       throw new Error(`\u4E0D\u652F\u6301\u7684\u79BB\u7EBF\u7F16\u8F91\u8D44\u6E90\u7C7B\u578B: ${rootEntry.__type__}`);
     }
-    if (!path12 || path12 === "" || path12 === "/") {
+    if (!path13 || path13 === "" || path13 === "/") {
       return currentNodeIdx;
     }
-    let segments = path12.split("/").filter((s) => s !== "");
+    let segments = path13.split("/").filter((s) => s !== "");
     const rootNode = data[currentNodeIdx];
     if (!isScene && rootNode && segments[0] === rootNode._name) {
       let hasSameNameChild = false;
@@ -4305,29 +4489,29 @@ OfflinePrefabEditor.HexMap = (() => {
 // src/core/McpWrappers.ts
 init_define_MCP_BRIDGE_BUILD();
 init_AtomicFile();
-var fs9 = __toESM(require("fs"));
+var fs10 = __toESM(require("fs"));
 var crypto5 = __toESM(require("crypto"));
 init_Logger();
 
 // src/tools/ProjectSearch.ts
 init_define_MCP_BRIDGE_BUILD();
 var vm2 = __toESM(require("vm"));
-var fs8 = __toESM(require("fs"));
-var path6 = __toESM(require("path"));
+var fs9 = __toESM(require("fs"));
+var path7 = __toESM(require("path"));
 var import_crypto4 = require("crypto");
 var directoryCache = /* @__PURE__ */ new Map();
 async function directoryEntries(dir) {
-  const stat = await fs8.promises.stat(dir);
+  const stat = await fs9.promises.stat(dir);
   const identity = String(stat.dev) + ":" + stat.ino + ":" + stat.mtimeMs + ":" + stat.ctimeMs;
   const cached = directoryCache.get(dir);
   if ((cached == null ? void 0 : cached.identity) === identity && Date.now() - cached.time < 2e3) return cached.entries;
-  const entries = (await fs8.promises.readdir(dir, { withFileTypes: true })).sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
+  const entries = (await fs9.promises.readdir(dir, { withFileTypes: true })).sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
   if (directoryCache.size >= 128) directoryCache.delete(directoryCache.keys().next().value);
   directoryCache.set(dir, { identity, time: Date.now(), entries });
   return entries;
 }
 async function* readLines(file, start, maxBytes) {
-  const stream = fs8.createReadStream(file, { start, end: maxBytes - 1 });
+  const stream = fs9.createReadStream(file, { start, end: maxBytes - 1 });
   let parts = [], position = start;
   try {
     for await (const raw of stream) {
@@ -4393,7 +4577,7 @@ async function searchProject(args, root, assetsRoot) {
     if (++work % 128 === 0) await new Promise((resolve6) => setTimeout(resolve6, 0));
   };
   const stopped = () => more || (timedOut = Date.now() > deadline);
-  const dbUrl = (file) => "db://assets/" + path6.relative(assetsRoot, file).split(path6.sep).join("/");
+  const dbUrl = (file) => "db://assets/" + path7.relative(assetsRoot, file).split(path7.sep).join("/");
   const add = (result, stamp, offset = 0, finished = false) => {
     if (results.length === limit) {
       more = true;
@@ -4413,7 +4597,7 @@ async function searchProject(args, root, assetsRoot) {
         stats.skippedSymlinks++;
         continue;
       }
-      const file = path6.join(dir, name), url = dbUrl(file);
+      const file = path7.join(dir, name), url = dbUrl(file);
       let resumeLine = -1;
       if (!resumed && url === cursor.file) {
         resumed = true;
@@ -4433,7 +4617,7 @@ async function searchProject(args, root, assetsRoot) {
         }
         continue;
       }
-      if (!resumed || !extensions.includes(path6.extname(name).toLowerCase())) continue;
+      if (!resumed || !extensions.includes(path7.extname(name).toLowerCase())) continue;
       stats.scannedFiles++;
       if (mode === "file_name") {
         if (resumeLine < 0 && matches(name)) add({ filePath: url, type: "file", name }, null);
@@ -4441,7 +4625,7 @@ async function searchProject(args, root, assetsRoot) {
       }
       if (mode !== "content") continue;
       try {
-        const stat = await fs8.promises.stat(file), stamp = `${stat.mtimeMs}:${stat.size}`;
+        const stat = await fs9.promises.stat(file), stamp = `${stat.mtimeMs}:${stat.size}`;
         if (resumeLine >= 0 && cursor.stamp !== null && cursor.stamp !== stamp) {
           const err = new Error("\u6E38\u6807\u6240\u5728\u6587\u4EF6\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u641C\u7D22");
           err.searchCursor = true;
@@ -4478,7 +4662,7 @@ async function searchProject(args, root, assetsRoot) {
       }
     }
   };
-  if (!(await fs8.promises.stat(root)).isDirectory()) throw new Error("\u641C\u7D22\u8D77\u70B9\u5FC5\u987B\u662F\u76EE\u5F55");
+  if (!(await fs9.promises.stat(root)).isDirectory()) throw new Error("\u641C\u7D22\u8D77\u70B9\u5FC5\u987B\u662F\u76EE\u5F55");
   await walk(root);
   if (!resumed) throw new Error("\u6E38\u6807\u4F4D\u7F6E\u5DF2\u4E0D\u5B58\u5728\uFF0C\u8BF7\u91CD\u65B0\u641C\u7D22");
   const next = more ? positions[positions.length - 1] : timedOut ? progress : null;
@@ -4598,7 +4782,7 @@ var McpWrappers = class {
   static async getSha(args, callback) {
     const { path: url } = args;
     const fspath = Editor.assetdb.urlToFspath(url);
-    if (!fspath || !fs9.existsSync(fspath)) {
+    if (!fspath || !fs10.existsSync(fspath)) {
       return callback(`\u627E\u4E0D\u5230\u6587\u4EF6: ${url}`);
     }
     try {
@@ -4639,6 +4823,8 @@ var EditorSceneTools = class {
       return;
     }
     const complete = CommandQueue.trackEditorOperation();
+    let previousContext;
+    let observedContext;
     let finished = false;
     let reported = false;
     let pollTimer;
@@ -4655,6 +4841,7 @@ var EditorSceneTools = class {
       }
     };
     const deadline = setTimeout(() => {
+      if (!previousContext) return finish(`\u65E0\u6CD5\u786E\u8BA4\u5F53\u524D\u7F16\u8F91\u5B9E\u4F8B\uFF0C\u672A\u53D1\u9001\u6253\u5F00\u8BF7\u6C42: ${url}`);
       reported = true;
       CommandQueue.blockPending(`\u6253\u5F00\u8D44\u6E90\u8D85\u65F6\u4E14\u72B6\u6001\u5C1A\u672A\u786E\u8BA4: ${url}\uFF0C\u7B49\u5F85\u5B8C\u6210\u6216\u91CD\u8F7D\u63D2\u4EF6`);
       callback(`\u6253\u5F00\u8D44\u6E90\u8D85\u65F6: ${url}\uFF0C\u672A\u62A5\u544A\u6210\u529F\uFF0C\u540E\u7EED\u64CD\u4F5C\u5DF2\u6682\u505C`);
@@ -4664,6 +4851,7 @@ var EditorSceneTools = class {
       let replied = false;
       const retry = setTimeout(() => {
         replied = true;
+        observedContext = void 0;
         pollTimer = setTimeout(poll, reported ? 1e3 : 200);
       }, 2e3);
       try {
@@ -4671,76 +4859,92 @@ var EditorSceneTools = class {
           if (finished || replied) return;
           replied = true;
           clearTimeout(retry);
-          const ready = !err && state && (prefab ? state.mode === "prefab" && state.prefabUuid === uuid : state.mode === "scene" && state.sceneUuid === uuid);
-          if (ready) finish(null, { url, uuid, mode: state.mode, ready: true });
-          else pollTimer = setTimeout(poll, reported ? 1e3 : 200);
+          const matches = !err && (prefab ? (state == null ? void 0 : state.mode) === "prefab" && state.prefabUuid === uuid : (state == null ? void 0 : state.mode) === "scene" && state.sceneUuid === uuid);
+          const ready = matches && state.rootNodeId && state.sceneContext && state.sceneContext !== previousContext;
+          if (ready && observedContext === state.sceneContext) return finish(null, {
+            url,
+            uuid,
+            mode: state.mode,
+            ready: true,
+            rootNodeId: state.rootNodeId,
+            sceneUuid: state.sceneUuid,
+            sceneContext: state.sceneContext,
+            alreadyOpen: !previousContext
+          });
+          observedContext = ready ? state.sceneContext : void 0;
+          if (!previousContext && !matches && !err && (state == null ? void 0 : state.sceneContext)) {
+            try {
+              if (prefab) Editor.Ipc.sendToAll("scene:enter-prefab-edit-mode", uuid);
+              else Editor.Ipc.sendToMain("scene:open-by-uuid", uuid);
+              previousContext = state.sceneContext;
+            } catch (e) {
+              return finish(e);
+            }
+          }
+          pollTimer = setTimeout(poll, reported ? 1e3 : 200);
         });
       } catch (e) {
         clearTimeout(retry);
         finish(e);
       }
     };
-    try {
-      if (prefab) Editor.Ipc.sendToAll("scene:enter-prefab-edit-mode", uuid);
-      else Editor.Ipc.sendToMain("scene:open-by-uuid", uuid);
-      poll();
-    } catch (e) {
-      finish(e);
-    }
+    poll();
   }
 };
 
 // src/tools/AssetDependencies.ts
 init_define_MCP_BRIDGE_BUILD();
-var fs10 = __toESM(require("fs"));
-var path7 = __toESM(require("path"));
+var fs11 = __toESM(require("fs"));
+var path8 = __toESM(require("path"));
+var import_crypto5 = require("crypto");
 init_AssetUrl();
 init_AtomicFile();
 async function inspectAssetDependencies(args, assetdb) {
-  var _a, _b, _c;
+  var _a, _b, _c, _d;
   const limit = (_a = args.limit) != null ? _a : 500;
+  const offset = (_b = args.offset) != null ? _b : 0;
   if (!Number.isInteger(limit) || limit < 1 || limit > 2e3) throw new Error("limit \u5FC5\u987B\u4E3A 1\u20132000");
+  if (!Number.isInteger(offset) || offset < 0 || offset > 1e5) throw new Error("offset \u5FC5\u987B\u4E3A 0\u2013100000");
   let url = args.target;
   if (typeof url !== "string" || !url) throw new Error("target \u5FC5\u987B\u4E3A\u8D44\u6E90 UUID \u6216 db://assets/ URL");
   if (!url.startsWith("db://")) url = assetdb.uuidToUrl(url);
   validateAssetUrl(url);
   if (isAssetRoot(url) || !/\.(prefab|fire|anim|mtl|json)$/i.test(url)) throw new Error("\u8BF7\u9009\u62E9\u5177\u4F53\u7684\u5E8F\u5217\u5316 JSON \u8D44\u6E90");
-  const root = fs10.realpathSync(assetdb.urlToFspath("db://assets"));
-  const file = fs10.realpathSync(assetdb.urlToFspath(url));
-  const relative5 = path7.relative(root, file);
-  if (!relative5 || relative5.startsWith(".." + path7.sep) || path7.isAbsolute(relative5)) throw new Error("\u8D44\u6E90\u6587\u4EF6\u8D85\u51FA\u5F53\u524D assets \u76EE\u5F55");
-  const source = JSON.parse((await readBounded(file, 8 * 1024 * 1024)).toString("utf8"));
+  const root = fs11.realpathSync(assetdb.urlToFspath("db://assets"));
+  const file = fs11.realpathSync(assetdb.urlToFspath(url));
+  const relative6 = path8.relative(root, file);
+  if (!relative6 || relative6.startsWith(".." + path8.sep) || path8.isAbsolute(relative6)) throw new Error("\u8D44\u6E90\u6587\u4EF6\u8D85\u51FA\u5F53\u524D assets \u76EE\u5F55");
+  const bytes = await readBounded(file, 8 * 1024 * 1024);
+  const sourceSha256 = (0, import_crypto5.createHash)("sha256").update(bytes).digest("hex");
+  if (args.sourceSha256 && args.sourceSha256 !== sourceSha256) throw new Error("\u8D44\u6E90\u5185\u5BB9\u5DF2\u53D8\u5316\uFF0C\u8BF7\u4ECE\u7B2C\u4E00\u9875\u91CD\u65B0\u68C0\u67E5");
+  const source = JSON.parse(bytes.toString("utf8"));
   const refs = /* @__PURE__ */ new Map();
-  let scanned = 0, truncated = false;
+  let scanned = 0;
   const visit = (value, location, depth) => {
     if (++scanned > 1e5 || depth > 64) throw new Error("\u8D44\u6E90\u7ED3\u6784\u8D85\u51FA\u68C0\u67E5\u9884\u7B97");
     if (!value || typeof value !== "object") return;
     if (typeof value.__uuid__ === "string" && value.__uuid__) {
-      if (!refs.has(value.__uuid__)) {
-        if (refs.size >= limit) {
-          truncated = true;
-          return;
-        }
-        refs.set(value.__uuid__, []);
-      }
-      const locations = refs.get(value.__uuid__);
-      if (locations.length < 10) locations.push(location);
+      if (!refs.has(value.__uuid__)) refs.set(value.__uuid__, { count: 0, locations: [] });
+      const ref = refs.get(value.__uuid__);
+      ref.count++;
+      if (ref.locations.length < 10) ref.locations.push(location);
     }
     for (const key of Object.keys(value)) visit(value[key], `${location}.${key}`, depth + 1);
   };
   visit(source, "$", 0);
   const dependencies = [];
-  for (const [uuid, locations] of refs) {
+  const page = [...refs].slice(offset, offset + limit);
+  for (const [uuid, { count, locations }] of page) {
     let targetUrl = null, error = null, sourceExists = false, type = null;
     try {
       targetUrl = assetdb.uuidToUrl(uuid) || null;
       if (targetUrl) {
-        type = ((_c = (_b = assetdb.assetInfoByUuid) == null ? void 0 : _b.call(assetdb, uuid)) == null ? void 0 : _c.type) || null;
+        type = ((_d = (_c = assetdb.assetInfoByUuid) == null ? void 0 : _c.call(assetdb, uuid)) == null ? void 0 : _d.type) || null;
         const sourcePath = assetdb.uuidToFspath(uuid);
-        const paths = assetdb.isSubAssetByUuid(uuid) ? [sourcePath, path7.dirname(sourcePath)] : [sourcePath];
+        const paths = assetdb.isSubAssetByUuid(uuid) ? [sourcePath, path8.dirname(sourcePath)] : [sourcePath];
         for (const file2 of paths) {
           try {
-            if ((await fs10.promises.stat(file2)).isFile()) {
+            if ((await fs11.promises.stat(file2)).isFile()) {
               sourceExists = true;
               break;
             }
@@ -4752,15 +4956,30 @@ async function inspectAssetDependencies(args, assetdb) {
     } catch (e) {
       error = String(e.message || e);
     }
-    dependencies.push({ uuid, url: targetUrl, type, resolved: !!targetUrl, exists: sourceExists, locations, ...error ? { error } : {} });
+    dependencies.push({
+      uuid,
+      url: targetUrl,
+      type,
+      resolved: !!targetUrl,
+      exists: sourceExists,
+      locationCount: count,
+      locations,
+      locationsTruncated: count > locations.length,
+      ...error ? { error } : {}
+    });
   }
   const missing = dependencies.filter((ref) => !ref.exists);
+  const nextOffset = offset + dependencies.length < refs.size ? offset + dependencies.length : null;
+  const complete = offset === 0 && nextOffset === null;
   return {
     target: url,
     uuid: assetdb.urlToUuid(url),
-    ok: missing.length === 0 && !truncated,
-    complete: !truncated,
-    truncated,
+    ok: missing.length === 0 && complete,
+    complete,
+    truncated: !complete,
+    offset,
+    nextOffset,
+    sourceSha256,
     referenceCount: refs.size,
     missingCount: missing.length,
     dependencies,
@@ -4827,7 +5046,7 @@ function applyValidatedEdits(source, edits) {
 
 // src/tools/EditorWriteTools.ts
 init_define_MCP_BRIDGE_BUILD();
-var fs11 = __toESM(require("fs"));
+var fs12 = __toESM(require("fs"));
 var crypto6 = __toESM(require("crypto"));
 init_AssetUrl();
 var EditorWriteTools = class _EditorWriteTools {
@@ -4837,7 +5056,7 @@ var EditorWriteTools = class _EditorWriteTools {
   }
   static deleteAssets(requested, callback) {
     const db = Editor.assetdb;
-    let urls, files, restoreWatch;
+    let urls, files;
     try {
       if (!Array.isArray(requested) || !requested.length || requested.length > 500) throw new Error("\u5220\u9664\u8DEF\u5F84\u6570\u91CF\u5FC5\u987B\u4E3A 1\u2013500");
       for (const url of requested) {
@@ -4851,8 +5070,38 @@ var EditorWriteTools = class _EditorWriteTools {
         if (!file) throw new Error("\u8D44\u6E90\u8DEF\u5F84\u65E0\u6548: " + url);
         return file;
       });
+    } catch (error) {
+      callback(error);
+      return;
+    }
+    _EditorWriteTools.withAssetWatchPaused("\u8D44\u6E90\u5220\u9664", (done, reported) => {
+      let replied = false;
+      const pollDeleted = () => {
+        try {
+          if (urls.every((url, index) => !db.exists(url) && !fs12.existsSync(files[index]) && !fs12.existsSync(files[index] + ".meta"))) {
+            return done(null, { deleted: urls });
+          }
+        } catch (error) {
+          done(error);
+          return;
+        }
+        setTimeout(pollDeleted, reported() ? 500 : 30);
+      };
+      db.delete(urls, (error) => {
+        if (replied) return;
+        replied = true;
+        if (error) done(error);
+        else pollDeleted();
+      });
+    }, callback);
+  }
+  /** 移动与删除共用屏障：watch-off 的完成状态才证明旧快照已提交并清除。 */
+  static withAssetWatchPaused(label, operation, callback) {
+    const db = Editor.assetdb;
+    let restoreWatch;
+    try {
       if (typeof db.getWatchState !== "function" || typeof db.watchOFF !== "function" || typeof db.watchON !== "function") {
-        throw new Error("\u5F53\u524D AssetDB \u4E0D\u652F\u6301\u76D1\u542C\u72B6\u6001\u5C4F\u969C\uFF0C\u672A\u6267\u884C\u5220\u9664");
+        throw new Error("\u5F53\u524D AssetDB \u4E0D\u652F\u6301\u76D1\u542C\u72B6\u6001\u5C4F\u969C\uFF0C\u672A\u6267\u884C" + label);
       }
       const state = db.getWatchState();
       if (!["watch-on", "watch-off", "watch-starting", "watch-stopping"].includes(state)) throw new Error("\u672A\u77E5\u8D44\u6E90\u76D1\u542C\u72B6\u6001: " + state);
@@ -4862,7 +5111,7 @@ var EditorWriteTools = class _EditorWriteTools {
       return;
     }
     const release = CommandQueue.trackEditorOperation();
-    let finished = false, reported = false, pollTimer, deletionError = null, deleteReplied = false;
+    let finished = false, reported = false, pollTimer, operationError = null, operationResult, restoring = false;
     const finish = (error) => {
       if (finished) return;
       finished = true;
@@ -4871,7 +5120,7 @@ var EditorWriteTools = class _EditorWriteTools {
       try {
         if (!reported) {
           reported = true;
-          callback(error, error ? void 0 : { deleted: urls });
+          callback(error, operationResult);
         }
       } finally {
         release();
@@ -4879,8 +5128,8 @@ var EditorWriteTools = class _EditorWriteTools {
     };
     const deadline = setTimeout(() => {
       reported = true;
-      CommandQueue.blockPending("\u8D44\u6E90\u5220\u9664\u6216\u76D1\u542C\u6062\u590D\u5C1A\u672A\u786E\u8BA4\uFF0C\u8BF7\u7B49\u5F85\u5B8C\u6210\u6216\u91CD\u8F7D\u63D2\u4EF6\uFF0C\u4E0D\u80FD\u76F4\u63A5\u91CD\u8BD5");
-      callback("\u8D44\u6E90\u5220\u9664\u8D85\u65F6\uFF0C\u6570\u636E\u5E93/\u78C1\u76D8/\u76D1\u542C\u5B8C\u6210\u72B6\u6001\u672A\u77E5: " + urls.join(", "));
+      CommandQueue.blockPending(label + "\u6216\u76D1\u542C\u6062\u590D\u5C1A\u672A\u786E\u8BA4\uFF0C\u8BF7\u7B49\u5F85\u5B8C\u6210\u6216\u91CD\u8F7D\u63D2\u4EF6\uFF0C\u4E0D\u80FD\u76F4\u63A5\u91CD\u8BD5");
+      callback(label + "\u8D85\u65F6\uFF0C\u6570\u636E\u5E93/\u78C1\u76D8/\u76D1\u542C\u5B8C\u6210\u72B6\u6001\u672A\u77E5\uFF0C\u7981\u6B62\u76F4\u63A5\u91CD\u653E");
     }, 3e4);
     const later = (poll) => {
       pollTimer = setTimeout(poll, reported ? 500 : 30);
@@ -4888,29 +5137,23 @@ var EditorWriteTools = class _EditorWriteTools {
     const pollRestored = () => {
       if (finished) return;
       try {
-        if (!restoreWatch || db.getWatchState() === "watch-on") return finish(deletionError);
+        if (!restoreWatch || db.getWatchState() === "watch-on") return finish(operationError);
       } catch (error) {
         return finish(error);
       }
       later(pollRestored);
     };
-    const restore = (error) => {
-      deletionError = error;
+    const restore = (error, result) => {
+      if (restoring) return;
+      restoring = true;
+      operationError = error;
+      operationResult = result;
       try {
         if (restoreWatch) db.watchON();
         pollRestored();
       } catch (failure) {
         finish(new Error(`${error ? String(error) + "; " : ""}\u8D44\u6E90\u76D1\u542C\u6062\u590D\u5931\u8D25: ${failure.message || failure}`));
       }
-    };
-    const pollDeleted = () => {
-      if (finished) return;
-      try {
-        if (urls.every((url, index) => !db.exists(url) && !fs11.existsSync(files[index]) && !fs11.existsSync(files[index] + ".meta"))) return restore(null);
-      } catch (error) {
-        return restore(error);
-      }
-      later(pollDeleted);
     };
     const pollPaused = () => {
       if (finished) return;
@@ -4919,13 +5162,8 @@ var EditorWriteTools = class _EditorWriteTools {
           later(pollPaused);
           return;
         }
-        if (reported) return restore(new Error("\u76D1\u542C\u6682\u505C\u8D85\u65F6\uFF0C\u672A\u6267\u884C\u5220\u9664"));
-        db.delete(urls, (error) => {
-          if (deleteReplied) return;
-          deleteReplied = true;
-          if (error) restore(error);
-          else pollDeleted();
-        });
+        if (reported) return restore(new Error("\u76D1\u542C\u6682\u505C\u8D85\u65F6\uFF0C\u672A\u6267\u884C" + label));
+        operation(restore, () => reported);
       } catch (error) {
         restore(error);
       }
@@ -4937,19 +5175,86 @@ var EditorWriteTools = class _EditorWriteTools {
       restore(error);
     }
   }
+  static moveAsset(source, target, callback) {
+    const db = Editor.assetdb;
+    let sourceFile, targetFile, uuid, caseOnly;
+    const conflict = () => !caseOnly && (db.exists(target) || fs12.existsSync(targetFile) || fs12.existsSync(targetFile + ".meta"));
+    const refused = () => ({
+      code: "ASSET_DESTINATION_EXISTS",
+      executed: false,
+      retrySafe: false,
+      source,
+      target,
+      recovery: { tool: "check_asset_ready", arguments: { target }, instruction: "\u6838\u5BF9\u76EE\u6807\u8D44\u6E90\u540E\u53E6\u9009\u8DEF\u5F84\u6216\u663E\u5F0F\u5904\u7406\u51B2\u7A81\uFF0C\u7981\u6B62\u539F\u6837\u91CD\u8BD5\u6216\u8986\u76D6\u3002" }
+    });
+    try {
+      validateAssetUrl(source);
+      validateAssetUrl(target);
+      if (isAssetRoot(source) || isAssetRoot(target)) throw new Error("\u4E0D\u5141\u8BB8\u79FB\u52A8\u8D44\u6E90\u6839\u76EE\u5F55");
+      if (target.startsWith(source + "/")) throw new Error("\u4E0D\u5141\u8BB8\u5C06\u8D44\u6E90\u79FB\u5165\u81EA\u8EAB\u5B50\u76EE\u5F55");
+      if (!db.exists(source)) throw new Error("\u6E90\u8D44\u6E90\u4E0D\u5B58\u5728: " + source);
+      sourceFile = db.urlToFspath(source);
+      targetFile = db.urlToFspath(target);
+      uuid = db.urlToUuid(source);
+      if (!sourceFile || !targetFile || !uuid || !fs12.existsSync(sourceFile)) throw new Error("\u6E90\u8D44\u6E90\u6216\u76EE\u6807\u8DEF\u5F84\u5C1A\u672A\u5C31\u7EEA");
+      if (source === target) return callback(null, "\u8D44\u6E90\u8DEF\u5F84\u672A\u53D8\u5316: " + target);
+      caseOnly = process.platform === "win32" && sourceFile.toLowerCase() === targetFile.toLowerCase();
+      if (conflict()) return callback(new Error("ASSET_DESTINATION_EXISTS: \u76EE\u6807\u5DF2\u5B58\u5728: " + target), refused());
+    } catch (error) {
+      callback(error);
+      return;
+    }
+    _EditorWriteTools.withAssetWatchPaused("\u8D44\u6E90\u79FB\u52A8", (done, reported) => {
+      const move = () => {
+        try {
+          if (reported()) return done(new Error("\u51C6\u5907\u76EE\u5F55\u8D85\u65F6\uFF0C\u672A\u6267\u884C\u8D44\u6E90\u79FB\u52A8"));
+          if (conflict()) return done(new Error("ASSET_DESTINATION_EXISTS: \u76EE\u6807\u5DF2\u5B58\u5728: " + target), refused());
+          if (db.urlToUuid(source) !== uuid) return done(new Error("\u6E90\u8D44\u6E90\u8EAB\u4EFD\u5DF2\u53D8\u5316\uFF0C\u672A\u6267\u884C\u79FB\u52A8"));
+          let replied = false;
+          db.move(source, target, (error) => {
+            if (replied) return;
+            replied = true;
+            if (error) return done(error);
+            const poll = () => {
+              try {
+                if (db.urlToUuid(target) === uuid && (caseOnly || !db.exists(source)) && fs12.existsSync(targetFile) && fs12.existsSync(targetFile + ".meta") && (caseOnly || !fs12.existsSync(sourceFile) && !fs12.existsSync(sourceFile + ".meta"))) {
+                  return done(null, "\u8D44\u6E90\u5DF2\u79FB\u52A8\u5230: " + target);
+                }
+              } catch (failure) {
+                done(failure);
+                return;
+              }
+              setTimeout(poll, reported() ? 500 : 30);
+            };
+            poll();
+          });
+        } catch (error) {
+          done(error);
+        }
+      };
+      const parent = target.slice(0, target.lastIndexOf("/"));
+      if (db.exists(parent)) move();
+      else AssetPatcher.safeCreateDirectory(parent, (error) => error ? done(error) : move());
+    }, callback);
+  }
   static updatePrefab(args, callback) {
     const url = args.path, uuid = Editor.assetdb.urlToUuid(url);
     if (!args.nodeId || !uuid) return callback("\u66F4\u65B0\u9884\u5236\u4F53\u9700\u8981\u6709\u6548 nodeId \u548C\u5DF2\u5B58\u5728\u7684\u76EE\u6807\u8D44\u6E90");
-    CommandQueue.callSceneScriptWithTimeout("mcp-bridge", "get-prefab-update-state", { nodeId: args.nodeId }, (err, state) => {
-      if (err) return callback(err);
+    CommandQueue.callSceneScriptWithTimeout("mcp-bridge", "get-prefab-update-state", {
+      nodeId: args.nodeId,
+      expected_scene_context: args.expected_scene_context
+    }, (err, state) => {
+      if (err) return callback(err, state);
       if (!state || state.rootId !== args.nodeId || state.assetUuid !== uuid) {
         return callback("\u8282\u70B9\u5FC5\u987B\u662F\u76EE\u6807\u9884\u5236\u4F53\u7684\u6839\u5B9E\u4F8B\uFF0C\u4E0D\u80FD\u8986\u76D6\u5176\u4ED6\u9884\u5236\u4F53\u6216\u4F7F\u7528\u672A\u5173\u8054\u7684\u666E\u901A\u8282\u70B9");
       }
       if (CommandQueue.getBlockedReason()) return callback(CommandQueue.getBlockedReason());
       if (state.mode === "prefab") {
         if (state.activePrefabUuid !== uuid) return callback("\u5F53\u524D\u6253\u5F00\u7684\u9884\u5236\u4F53\u4E0E\u76EE\u6807\u4E0D\u4E00\u81F4");
-        CommandQueue.callSceneScriptWithTimeout("mcp-bridge", "save-prefab", {}, (saveErr) => {
-          if (saveErr) return callback(saveErr);
+        CommandQueue.callSceneScriptWithTimeout("mcp-bridge", "save-prefab", {
+          expected_scene_context: state.sceneContext
+        }, (saveErr, reply) => {
+          if (saveErr) return callback(saveErr, reply);
           _EditorWriteTools.refreshAfterWrite(url, callback);
         });
         return;
@@ -4957,10 +5262,10 @@ var EditorWriteTools = class _EditorWriteTools {
       let file, before;
       const fingerprint = () => {
         var _a;
-        const content = fs11.readFileSync(file, "utf8");
+        const content = fs12.readFileSync(file, "utf8");
         const data = JSON.parse(content);
         if (!Array.isArray(data) || ((_a = data[0]) == null ? void 0 : _a.__type__) !== "cc.Prefab") throw new Error("\u76EE\u6807\u4E0D\u662F\u6709\u6548\u9884\u5236\u4F53\u6570\u636E");
-        const stat = fs11.statSync(file);
+        const stat = fs12.statSync(file);
         return `${stat.mtimeMs}:${stat.size}:` + crypto6.createHash("sha256").update(content).digest("hex");
       };
       try {
@@ -5093,23 +5398,23 @@ var EditorWriteTools = class _EditorWriteTools {
 
 // src/tools/ScriptDiagnostics.ts
 init_define_MCP_BRIDGE_BUILD();
-var fs12 = __toESM(require("fs"));
-var path8 = __toESM(require("path"));
+var fs13 = __toESM(require("fs"));
+var path9 = __toESM(require("path"));
 var import_child_process = require("child_process");
 async function runScriptDiagnostics(project, options = {}, runtime = {}) {
   var _a;
-  const root = fs12.realpathSync(project);
-  const config = path8.resolve(root, options.tsconfigPath || "tsconfig.json");
+  const root = fs13.realpathSync(project);
+  const config = path9.resolve(root, options.tsconfigPath || "tsconfig.json");
   const inside = (file) => {
-    const relative5 = path8.relative(root, file);
-    return relative5 !== ".." && !relative5.startsWith(".." + path8.sep) && !path8.isAbsolute(relative5);
+    const relative6 = path9.relative(root, file);
+    return relative6 !== ".." && !relative6.startsWith(".." + path9.sep) && !path9.isAbsolute(relative6);
   };
-  if (!inside(config) || !fs12.existsSync(config) || !inside(fs12.realpathSync(config))) throw new Error("tsconfig \u5FC5\u987B\u662F\u5F53\u524D\u5DE5\u7A0B\u5185\u5B58\u5728\u7684\u6587\u4EF6");
+  if (!inside(config) || !fs13.existsSync(config) || !inside(fs13.realpathSync(config))) throw new Error("tsconfig \u5FC5\u987B\u662F\u5F53\u524D\u5DE5\u7A0B\u5185\u5B58\u5728\u7684\u6587\u4EF6");
   const candidates = [
-    path8.join(root, "node_modules/typescript/bin/tsc"),
-    path8.join(root, "packages/mcp-bridge/node_modules/typescript/bin/tsc")
+    path9.join(root, "node_modules/typescript/bin/tsc"),
+    path9.join(root, "packages/mcp-bridge/node_modules/typescript/bin/tsc")
   ];
-  const compiler = runtime.compiler || candidates.find((file) => fs12.existsSync(file));
+  const compiler = runtime.compiler || candidates.find((file) => fs13.existsSync(file));
   const boundaries = { creatorCompilationVerified: false, runtimeLoadedVerified: false };
   if (!compiler) return {
     ok: false,
@@ -5135,13 +5440,13 @@ async function runScriptDiagnostics(project, options = {}, runtime = {}) {
   for (const line of output.split(/\r?\n/)) {
     const match = /^(?:(.+)\((\d+),(\d+)\):\s*)?error\s+(TS\d+):\s*(.*)$/.exec(line);
     if (!match) continue;
-    const file = match[1] ? path8.resolve(root, match[1]) : null;
+    const file = match[1] ? path9.resolve(root, match[1]) : null;
     const row = Number(match[2]) || null;
     const diagnostic = { file, line: row, column: Number(match[3]) || null, code: match[4], message: match[5] };
     if (diagnostics.length < limit && file && row && inside(file)) {
       try {
-        if (inside(fs12.realpathSync(file)) && fs12.statSync(file).size <= 1024 * 1024) {
-          const lines = fs12.readFileSync(file, "utf8").split(/\r?\n/);
+        if (inside(fs13.realpathSync(file)) && fs13.statSync(file).size <= 1024 * 1024) {
+          const lines = fs13.readFileSync(file, "utf8").split(/\r?\n/);
           const from = Math.max(0, row - 1 - contextLines), to = Math.min(lines.length, row + contextLines);
           diagnostic.snippet = lines.slice(from, to).map((text, i) => `${from + i + 1}: ${text.slice(0, 500)}`).join("\n");
         }
@@ -5400,26 +5705,6 @@ var _ToolDispatcher = class _ToolDispatcher {
       Logger.info("[\u6027\u80FD\u4F18\u5316] \u68C0\u6D4B\u5230\u5199\u64CD\u4F5C\uFF0C\u5DF2\u4E3B\u52A8\u6E05\u7A7A\u622A\u56FE\u7F13\u5B58");
     }
   }
-  static _ensureParentDirSync(targetPath) {
-    const ext = pathModule2.extname(targetPath);
-    let dir = targetPath;
-    if (ext) {
-      dir = pathModule2.dirname(targetPath);
-    }
-    if (dir === "db://assets") return false;
-    const fsPath = Editor.assetdb.urlToFspath(dir);
-    if (!fsPath) return false;
-    if (!fs13.existsSync(fsPath)) {
-      const parentDir = pathModule2.dirname(dir);
-      this._ensureParentDirSync(parentDir);
-      const dirName = pathModule2.basename(dir);
-      const parentFsPath = Editor.assetdb.urlToFspath(parentDir);
-      fs13.mkdirSync(pathModule2.join(parentFsPath, dirName));
-      Editor.assetdb.refresh(dir);
-      return true;
-    }
-    return false;
-  }
   static generateFileId() {
     return AssetPatcher.generateFileId();
   }
@@ -5438,11 +5723,17 @@ var _ToolDispatcher = class _ToolDispatcher {
     }
     const alias2 = resolveToolAlias(name, args);
     if (alias2.name !== name) {
-      const descriptor = toolAlias(name), parentPath = alias2.name === "create_node" && args.parentPath && !args.parentId;
-      if (descriptor.nodeKey && !alias2.args[descriptor.nodeKey] && (args.path || args.name) || parentPath) {
-        return CommandQueue.callSceneScriptWithTimeout("mcp-bridge", "execute-capability", { tool: "resolve_node", args: parentPath ? { path: args.parentPath } : args }, (err, node) => {
-          if (err) return callback(err);
-          _ToolDispatcher.handleMcpCall(alias2.name, { ...alias2.args, [parentPath ? "parentId" : descriptor.nodeKey]: node.uuid }, callback, true);
+      const descriptor = toolAlias(name), parentPath = alias2.name === "create_node" && args.parentPath && args.parentId == null;
+      if (descriptor.nodeKey && alias2.args[descriptor.nodeKey] == null && (args.path || args.name) || parentPath) {
+        return CommandQueue.callSceneScriptWithTimeout("mcp-bridge", "execute-capability", { tool: "resolve_node", args: parentPath ? { path: args.parentPath, expected_scene_context: args.expected_scene_context } : args }, (err, node) => {
+          var _a2;
+          if (err) return callback(err, node);
+          if (!((_a2 = node.editState) == null ? void 0 : _a2.sceneContext)) return callback("\u5B9A\u4F4D\u7ED3\u679C\u7F3A\u5C11\u7F16\u8F91\u5B9E\u4F8B\u51ED\u8BC1\uFF0C\u8BF7\u91CD\u65B0\u67E5\u8BE2\u5F53\u524D\u5C42\u7EA7");
+          _ToolDispatcher.handleMcpCall(alias2.name, {
+            ...alias2.args,
+            expected_scene_context: node.editState.sceneContext,
+            [parentPath ? "parentId" : descriptor.nodeKey]: node.uuid
+          }, callback, true);
         });
       }
       return _ToolDispatcher.handleMcpCall(alias2.name, alias2.args, callback, true);
@@ -5502,6 +5793,9 @@ var _ToolDispatcher = class _ToolDispatcher {
       case "inspect_asset_dependencies":
         inspectAssetDependencies(args, Editor.assetdb).then((result) => callback(null, result), (err) => callback(err.message));
         break;
+      case "inspect_ui_assets":
+        inspectUiAssets(args, Editor.assetdb, require("electron").nativeImage).then((result) => callback(null, result), (err) => callback(err.message));
+        break;
       case "get_selected_node":
         const ids = Editor.Selection.curSelection("node");
         callback(null, ids);
@@ -5511,21 +5805,21 @@ var _ToolDispatcher = class _ToolDispatcher {
         break;
       case "save_scene":
         _ToolDispatcher.isSceneBusy = true;
-        CommandQueue.callSceneScriptWithTimeout("mcp-bridge", "save-scene", {}, (err, res) => {
+        CommandQueue.callSceneScriptWithTimeout("mcp-bridge", "save-scene", args, (err, res) => {
           _ToolDispatcher.isSceneBusy = false;
           callback(err, res);
         });
         break;
       case "save_prefab":
         _ToolDispatcher.isSceneBusy = true;
-        CommandQueue.callSceneScriptWithTimeout("mcp-bridge", "save-prefab", {}, (err, res) => {
+        CommandQueue.callSceneScriptWithTimeout("mcp-bridge", "save-prefab", args, (err, res) => {
           _ToolDispatcher.isSceneBusy = false;
           callback(err, res);
         });
         break;
       case "close_prefab":
         _ToolDispatcher.isSceneBusy = true;
-        CommandQueue.callSceneScriptWithTimeout("mcp-bridge", "close-prefab", {}, (err, res) => {
+        CommandQueue.callSceneScriptWithTimeout("mcp-bridge", "close-prefab", args, (err, res) => {
           _ToolDispatcher.isSceneBusy = false;
           callback(err, res);
         });
@@ -5536,7 +5830,7 @@ var _ToolDispatcher = class _ToolDispatcher {
       case "update_node_transform":
         CommandQueue.callSceneScriptWithTimeout("mcp-bridge", "update-node-transform", args, (err, result) => {
           if (err) {
-            callback(err);
+            callback(err, result);
           } else {
             callback(null, "\u53D8\u6362\u4FE1\u606F\u5DF2\u66F4\u65B0");
           }
@@ -5561,7 +5855,7 @@ var _ToolDispatcher = class _ToolDispatcher {
           nodeName = args.prefabName;
           prefabUrl = `db://assets/${nodeName}.prefab`;
         }
-        _ToolDispatcher._createPrefabViaSceneScript(args.nodeId, prefabUrl, nodeName, callback);
+        _ToolDispatcher._createPrefabViaSceneScript(args.nodeId, prefabUrl, nodeName, callback, args.expected_scene_context);
         break;
       }
       case "open_scene":
@@ -5675,8 +5969,8 @@ var _ToolDispatcher = class _ToolDispatcher {
           "db://internal/image/default_particle",
           "db://internal/image/default_particle.png"
         ];
-        for (const path12 of defaultPaths) {
-          const uuid = Editor.assetdb.urlToUuid(path12);
+        for (const path13 of defaultPaths) {
+          const uuid = Editor.assetdb.urlToUuid(path13);
           if (uuid) {
             args.defaultSpriteUuid = uuid;
             break;
@@ -5694,8 +5988,8 @@ var _ToolDispatcher = class _ToolDispatcher {
             const targetFspath = Editor.assetdb.urlToFspath(targetUrl);
             if (targetFspath) {
               const metaPath = targetFspath + ".meta";
-              if (fs13.existsSync(metaPath)) {
-                const meta = JSON.parse(fs13.readFileSync(metaPath, "utf8"));
+              if (fs14.existsSync(metaPath)) {
+                const meta = JSON.parse(fs14.readFileSync(metaPath, "utf8"));
                 if (meta && meta.subMetas) {
                   for (const subKey of Object.keys(meta.subMetas)) {
                     const sub = meta.subMetas[subKey];
@@ -5795,10 +6089,10 @@ var _ToolDispatcher = class _ToolDispatcher {
    * @param {string} prefabUrl 预制体的 db:// 路径，如 db://assets/MyPrefab.prefab
    * @param {Function} callback 完成回调 (err, result)
    */
-  static _createPrefabViaSceneScript(nodeId, prefabUrl, nodeName, callback) {
-    CommandQueue.callSceneScriptWithTimeout("mcp-bridge", "create-prefab", { nodeId, nodeName }, (err, serializedData) => {
+  static _createPrefabViaSceneScript(nodeId, prefabUrl, nodeName, callback, expected_scene_context) {
+    CommandQueue.callSceneScriptWithTimeout("mcp-bridge", "create-prefab", { nodeId, nodeName, expected_scene_context }, (err, serializedData) => {
       if (err) {
-        return callback(err);
+        return callback(err, serializedData);
       }
       if (!serializedData) {
         return callback("\u5E8F\u5217\u5316\u8FD4\u56DE\u7A7A\u6570\u636E");
@@ -5861,7 +6155,7 @@ export default class NewScript extends cc.Component {
         break;
       case "read":
         const readFsPath = Editor.assetdb.urlToFspath(scriptPath);
-        if (!readFsPath || !fs13.existsSync(readFsPath)) {
+        if (!readFsPath || !fs14.existsSync(readFsPath)) {
           return callback(`\u627E\u4E0D\u5230\u811A\u672C: ${scriptPath}`);
         }
         try {
@@ -5926,7 +6220,11 @@ export default class NewScript extends cc.Component {
       }, callback);
       return;
     }
-    executeBatch(args, allowedTools, (tool, params, done) => _ToolDispatcher.handleMcpCall(tool, params, done), callback);
+    executeBatch(args, allowedTools, (tool, params, done) => _ToolDispatcher.handleMcpCall(
+      tool,
+      args.expected_scene_context === void 0 ? params : { ...params, expected_scene_context: args.expected_scene_context },
+      done
+    ), callback);
   }
   static executeJavascript(name, args, callback) {
     var _a;
@@ -5953,7 +6251,7 @@ export default class NewScript extends cc.Component {
     const release = CommandQueue.trackEditorOperation();
     let execution;
     try {
-      execution = startJavascript(args, { context, Editor, require, fs: fs13, path: pathModule2, projectPath: Editor.Project.path });
+      execution = startJavascript(args, { context, Editor, require, fs: fs14, path: pathModule2, projectPath: Editor.Project.path });
     } catch (err) {
       release();
       callback(err.message);
@@ -5994,86 +6292,48 @@ export default class NewScript extends cc.Component {
    * @param {Function} callback 完成回调
    */
   static manageAsset(args, callback) {
-    const { action, path: path12, targetPath, content } = args;
+    const { action, path: path13, targetPath, content } = args;
     switch (action) {
       case "create":
-        if (Editor.assetdb.exists(path12)) {
-          return callback(`\u8D44\u6E90\u5DF2\u5B58\u5728: ${path12}`);
+        if (Editor.assetdb.exists(path13)) {
+          return callback(`\u8D44\u6E90\u5DF2\u5B58\u5728: ${path13}`);
         }
-        AssetPatcher.safeCreateAsset(path12, content || "", callback);
+        AssetPatcher.safeCreateAsset(path13, content || "", callback);
         break;
       case "delete":
         if (args.paths !== void 0) {
-          if (path12 !== void 0) return callback("\u6279\u91CF\u5220\u9664 paths \u4E0E\u5355\u4E2A path \u4E0D\u80FD\u540C\u65F6\u63D0\u4F9B");
+          if (path13 !== void 0) return callback("\u6279\u91CF\u5220\u9664 paths \u4E0E\u5355\u4E2A path \u4E0D\u80FD\u540C\u65F6\u63D0\u4F9B");
           EditorWriteTools.deleteAssets(args.paths, callback);
           break;
         }
-        if (!Editor.assetdb.exists(path12)) {
-          return callback(`\u627E\u4E0D\u5230\u8D44\u6E90: ${path12}`);
+        if (!Editor.assetdb.exists(path13)) {
+          return callback(`\u627E\u4E0D\u5230\u8D44\u6E90: ${path13}`);
         }
-        EditorWriteTools.deleteAsset(path12, (err) => {
-          callback(err, err ? null : `\u8D44\u6E90\u5DF2\u5220\u9664: ${path12}`);
+        EditorWriteTools.deleteAsset(path13, (err) => {
+          callback(err, err ? null : `\u8D44\u6E90\u5DF2\u5220\u9664: ${path13}`);
         });
         break;
       case "move":
-        if (!Editor.assetdb.exists(path12)) {
-          return callback(`\u6E90\u8D44\u6E90\u4E0D\u5B58\u5728: ${path12}`);
-        }
-        if (!targetPath) {
-          return callback(`\u672A\u63D0\u4F9B\u76EE\u6807\u8DEF\u5F84 targetPath`);
-        }
-        let hasNewDir = false;
-        try {
-          if (typeof _ToolDispatcher._ensureParentDirSync !== "function") {
-            let allKeys = [];
-            for (let k in Editor.assetdb) {
-              allKeys.push(k);
-            }
-            const dbMethods = allKeys.filter(
-              (k) => k.toLowerCase().includes("move") || k.toLowerCase().includes("dir")
-            );
-            hasNewDir = false;
-          } else {
-            hasNewDir = _ToolDispatcher._ensureParentDirSync(targetPath);
-          }
-        } catch (e) {
-          return callback(`\u521B\u5EFA\u7269\u7406\u76EE\u5F55\u5931\u8D25: ${e.message}`);
-        }
-        const onMoveComplete = (err) => {
-          if (!Editor.App.focused) {
-            Editor.AssetDB.runDBWatch("on");
-          }
-          if (err) return callback(err);
-          if (hasNewDir) {
-            const dirUrl = targetPath.substring(0, targetPath.lastIndexOf("/"));
-            Editor.assetdb.refresh(dirUrl, (refreshErr) => {
-              callback(refreshErr, refreshErr ? null : `\u8D44\u6E90\u5DF2\u79FB\u52A8\u5230: ${targetPath}`);
-            });
-          } else {
-            callback(null, `\u8D44\u6E90\u5DF2\u79FB\u52A8\u5230: ${targetPath}`);
-          }
-        };
-        Editor.AssetDB.runDBWatch("off");
-        Editor.assetdb.move(path12, targetPath, onMoveComplete);
+        EditorWriteTools.moveAsset(path13, targetPath, callback);
         break;
       case "get_info":
         if (!Editor || !Editor.assetdb) {
           return callback(`\u5F53\u524D\u7F16\u8F91\u5668\u8D44\u4EA7\u6570\u636E\u5E93\u5BF9\u8C61\u4E3A\u7A7A\uFF0C\u65E0\u6CD5\u8C03\u7528\u7BA1\u7406`);
         }
-        if (!Editor.assetdb.exists(path12)) {
-          return callback(`\u627E\u4E0D\u5230\u8D44\u6E90: ${path12}`);
+        if (!Editor.assetdb.exists(path13)) {
+          return callback(`\u627E\u4E0D\u5230\u8D44\u6E90: ${path13}`);
         }
         if (typeof Editor.assetdb.queryInfoByUrl === "function") {
-          Editor.assetdb.queryInfoByUrl(path12, (err, info) => {
+          Editor.assetdb.queryInfoByUrl(path13, (err, info) => {
             if (err) return callback(`\u67E5\u8BE2\u5931\u8D25: ${err.message}`);
-            if (!info) return callback(`\u627E\u4E0D\u5230\u8D44\u6E90\u4FE1\u606F: ${path12}`);
+            if (!info) return callback(`\u627E\u4E0D\u5230\u8D44\u6E90\u4FE1\u606F: ${path13}`);
             callback(null, info);
           });
         } else if (typeof Editor.assetdb.urlToUuid === "function" && typeof Editor.assetdb.queryInfoByUuid === "function") {
-          const uuid = Editor.assetdb.urlToUuid(path12);
+          const uuid = Editor.assetdb.urlToUuid(path13);
           Editor.assetdb.queryInfoByUuid(uuid, (err, info) => {
             if (err) return callback(`\u67E5\u8BE2\u5931\u8D25: ${err.message}`);
-            if (!info) return callback(`\u627E\u4E0D\u5230\u8D44\u6E90\u4FE1\u606F: ${path12}`);
+            if (!info) return callback(`\u627E\u4E0D\u5230\u8D44\u6E90\u4FE1\u606F: ${path13}`);
             callback(null, info);
           });
         } else {
@@ -6085,7 +6345,7 @@ export default class NewScript extends cc.Component {
             (k) => k.toLowerCase().includes("info") || k.toLowerCase().includes("query") || k.toLowerCase().includes("uuid")
           );
           try {
-            const uuid = Editor.assetdb.urlToUuid(path12);
+            const uuid = Editor.assetdb.urlToUuid(path13);
             if (uuid && typeof Editor.assetdb.assetInfoByUuid === "function") {
               const info = Editor.assetdb.assetInfoByUuid(uuid);
               if (info) {
@@ -6104,47 +6364,47 @@ export default class NewScript extends cc.Component {
   }
   // 场景管理
   static sceneManagement(args, callback) {
-    const { action, path: path12, targetPath, name } = args;
+    const { action, path: path13, targetPath, name } = args;
     switch (action) {
       case "create":
-        if (Editor.assetdb.exists(path12)) {
-          return callback(`\u573A\u666F\u5DF2\u5B58\u5728: ${path12}`);
+        if (Editor.assetdb.exists(path13)) {
+          return callback(`\u573A\u666F\u5DF2\u5B58\u5728: ${path13}`);
         }
-        AssetPatcher.safeCreateAsset(path12, getNewSceneTemplate(), callback, null);
+        AssetPatcher.safeCreateAsset(path13, getNewSceneTemplate(), callback, null);
         break;
       case "delete":
-        if (!Editor.assetdb.exists(path12)) {
-          return callback(`\u627E\u4E0D\u5230\u573A\u666F: ${path12}`);
+        if (!Editor.assetdb.exists(path13)) {
+          return callback(`\u627E\u4E0D\u5230\u573A\u666F: ${path13}`);
         }
-        EditorWriteTools.deleteAsset(path12, (err) => {
-          callback(err, err ? null : `\u573A\u666F\u5DF2\u5220\u9664: ${path12}`);
+        EditorWriteTools.deleteAsset(path13, (err) => {
+          callback(err, err ? null : `\u573A\u666F\u5DF2\u5220\u9664: ${path13}`);
         });
         break;
       case "duplicate":
-        if (!Editor.assetdb.exists(path12)) {
-          return callback(`\u6E90\u573A\u666F\u4E0D\u5B58\u5728: ${path12}`);
+        if (!Editor.assetdb.exists(path13)) {
+          return callback(`\u6E90\u573A\u666F\u4E0D\u5B58\u5728: ${path13}`);
         }
         if (Editor.assetdb.exists(targetPath)) {
           return callback(`\u76EE\u6807\u573A\u666F\u5DF2\u5B58\u5728: ${targetPath}`);
         }
-        const sourceFsPath = Editor.assetdb.urlToFspath(path12);
-        if (!sourceFsPath || !fs13.existsSync(sourceFsPath)) {
-          return callback(`\u5B9A\u4F4D\u6E90\u573A\u666F\u6587\u4EF6\u5931\u8D25: ${path12}`);
+        const sourceFsPath = Editor.assetdb.urlToFspath(path13);
+        if (!sourceFsPath || !fs14.existsSync(sourceFsPath)) {
+          return callback(`\u5B9A\u4F4D\u6E90\u573A\u666F\u6587\u4EF6\u5931\u8D25: ${path13}`);
         }
         try {
-          const content = fs13.readFileSync(sourceFsPath, "utf-8");
+          const content = fs14.readFileSync(sourceFsPath, "utf-8");
           AssetPatcher.safeCreateAsset(targetPath, content, callback, null);
         } catch (e) {
           callback(`Duplicate failed: ${e.message}`);
         }
         break;
       case "get_info":
-        if (Editor.assetdb.exists(path12)) {
-          const uuid = Editor.assetdb.urlToUuid(path12);
+        if (Editor.assetdb.exists(path13)) {
+          const uuid = Editor.assetdb.urlToUuid(path13);
           const info = Editor.assetdb.assetInfoByUuid(uuid);
-          callback(null, info || { url: path12, uuid, exists: true });
+          callback(null, info || { url: path13, uuid, exists: true });
         } else {
-          return callback(`\u627E\u4E0D\u5230\u573A\u666F: ${path12}`);
+          return callback(`\u627E\u4E0D\u5230\u573A\u666F: ${path13}`);
         }
         break;
       default:
@@ -6167,7 +6427,7 @@ export default class NewScript extends cc.Component {
         const fileName = prefabPath.substring(prefabPath.lastIndexOf("/") + 1);
         const prefabName = fileName.replace(".prefab", "");
         const createdPrefabUrl = `${targetDir}/${prefabName}.prefab`;
-        _ToolDispatcher._createPrefabViaSceneScript(nodeId, createdPrefabUrl, prefabName, callback);
+        _ToolDispatcher._createPrefabViaSceneScript(nodeId, createdPrefabUrl, prefabName, callback, args.expected_scene_context);
         break;
       case "save":
       // 兼容 AI 幻觉
@@ -6190,7 +6450,8 @@ export default class NewScript extends cc.Component {
           "instantiate-prefab",
           {
             prefabUuid,
-            parentId
+            parentId,
+            expected_scene_context: args.expected_scene_context
           },
           callback
         );
@@ -6459,20 +6720,20 @@ CCProgram fs %{
    * @param {Function} [postCreateModifier] 修改 Meta 的可选回调
    */
   static manageTexture(args, callback) {
-    const { action, path: path12, properties } = args;
+    const { action, path: path13, properties } = args;
     switch (action) {
       case "create":
-        if (Editor.assetdb.exists(path12)) {
-          return callback(`\u7EB9\u7406\u5DF2\u5B58\u5728: ${path12}`);
+        if (Editor.assetdb.exists(path13)) {
+          return callback(`\u7EB9\u7406\u5DF2\u5B58\u5728: ${path13}`);
         }
         let base64Data = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4nGNgAAIAAAUAAXpeqz8AAAAASUVORK5CYII=";
         if (properties && properties.content) {
           base64Data = properties.content;
         }
         const textureBuffer = Buffer.from(base64Data, "base64");
-        AssetPatcher.safeCreateAsset(path12, textureBuffer, callback, (doneCreate) => {
+        AssetPatcher.safeCreateAsset(path13, textureBuffer, callback, (doneCreate) => {
           if (properties && (properties.border || properties.type)) {
-            const uuid2 = Editor.assetdb.urlToUuid(path12);
+            const uuid2 = Editor.assetdb.urlToUuid(path13);
             if (!uuid2) return doneCreate(null, `\u7EB9\u7406\u5DF2\u521B\u5EFA\uFF0C\u4F46\u672A\u80FD\u7ACB\u5373\u83B7\u53D6 UUID\u3002`);
             setTimeout(() => {
               const meta2 = Editor.assetdb.loadMeta(uuid2);
@@ -6493,57 +6754,57 @@ CCProgram fs %{
                 }
                 if (changed2) {
                   Editor.assetdb.saveMeta(uuid2, JSON.stringify(meta2), (metaErr) => {
-                    if (metaErr) Editor.warn(`\u4FDD\u5B58\u8D44\u6E90 Meta \u5931\u8D25 ${path12}: ${metaErr}`);
-                    doneCreate(null, `\u7EB9\u7406\u5DF2\u521B\u5EFA\u5E76\u66F4\u65B0 Meta: ${path12}`);
+                    if (metaErr) Editor.warn(`\u4FDD\u5B58\u8D44\u6E90 Meta \u5931\u8D25 ${path13}: ${metaErr}`);
+                    doneCreate(null, `\u7EB9\u7406\u5DF2\u521B\u5EFA\u5E76\u66F4\u65B0 Meta: ${path13}`);
                   });
                   return;
                 }
               }
-              doneCreate(null, `\u7EB9\u7406\u5DF2\u521B\u5EFA: ${path12}`);
+              doneCreate(null, `\u7EB9\u7406\u5DF2\u521B\u5EFA: ${path13}`);
             }, 100);
           } else {
-            doneCreate(null, `\u7EB9\u7406\u5DF2\u521B\u5EFA: ${path12}`);
+            doneCreate(null, `\u7EB9\u7406\u5DF2\u521B\u5EFA: ${path13}`);
           }
         });
         break;
       case "delete":
-        if (!Editor.assetdb.exists(path12)) {
-          return callback(`\u627E\u4E0D\u5230\u7EB9\u7406: ${path12}`);
+        if (!Editor.assetdb.exists(path13)) {
+          return callback(`\u627E\u4E0D\u5230\u7EB9\u7406: ${path13}`);
         }
-        EditorWriteTools.deleteAsset(path12, (err) => {
-          callback(err, err ? null : `\u7EB9\u7406\u5DF2\u5220\u9664: ${path12}`);
+        EditorWriteTools.deleteAsset(path13, (err) => {
+          callback(err, err ? null : `\u7EB9\u7406\u5DF2\u5220\u9664: ${path13}`);
         });
         break;
       case "get_info":
-        if (Editor.assetdb.exists(path12)) {
-          const uuid2 = Editor.assetdb.urlToUuid(path12);
+        if (Editor.assetdb.exists(path13)) {
+          const uuid2 = Editor.assetdb.urlToUuid(path13);
           const info = Editor.assetdb.assetInfoByUuid(uuid2);
-          callback(null, info || { url: path12, uuid: uuid2, exists: true });
+          callback(null, info || { url: path13, uuid: uuid2, exists: true });
         } else {
-          callback(`\u627E\u4E0D\u5230\u7EB9\u7406: ${path12}`);
+          callback(`\u627E\u4E0D\u5230\u7EB9\u7406: ${path13}`);
         }
         break;
       case "save":
       // 兼容 AI 幻觉
       case "update":
-        if (!Editor.assetdb.exists(path12)) {
-          return callback(`\u627E\u4E0D\u5230\u7EB9\u7406: ${path12}`);
+        if (!Editor.assetdb.exists(path13)) {
+          return callback(`\u627E\u4E0D\u5230\u7EB9\u7406: ${path13}`);
         }
-        const uuid = Editor.assetdb.urlToUuid(path12);
+        const uuid = Editor.assetdb.urlToUuid(path13);
         let meta = Editor.assetdb.loadMeta(uuid);
         if (!meta) {
           try {
-            const fspath = Editor.assetdb.urlToFspath(path12);
+            const fspath = Editor.assetdb.urlToFspath(path13);
             const metaPath = fspath + ".meta";
-            if (fs13.existsSync(metaPath)) {
-              const metaContent = fs13.readFileSync(metaPath, "utf-8");
+            if (fs14.existsSync(metaPath)) {
+              const metaContent = fs14.readFileSync(metaPath, "utf-8");
               meta = JSON.parse(metaContent);
             }
           } catch (e) {
           }
         }
         if (!meta) {
-          return callback(`\u52A0\u8F7D\u8D44\u6E90 Meta \u5931\u8D25: ${path12}`);
+          return callback(`\u52A0\u8F7D\u8D44\u6E90 Meta \u5931\u8D25: ${path13}`);
         }
         let changed = false;
         if (properties) {
@@ -6597,10 +6858,10 @@ CCProgram fs %{
         if (changed) {
           Editor.assetdb.saveMeta(uuid, JSON.stringify(meta), (err) => {
             if (err) return callback(`\u4FDD\u5B58 Meta \u5931\u8D25: ${err}`);
-            callback(null, `\u7EB9\u7406\u5DF2\u66F4\u65B0: ${path12}`);
+            callback(null, `\u7EB9\u7406\u5DF2\u66F4\u65B0: ${path13}`);
           });
         } else {
-          callback(null, `\u8D44\u6E90\u4E0D\u9700\u8981\u66F4\u65B0: ${path12}`);
+          callback(null, `\u8D44\u6E90\u4E0D\u9700\u8981\u66F4\u65B0: ${path13}`);
         }
         break;
       default:
@@ -6622,8 +6883,8 @@ CCProgram fs %{
     if (/\.(prefab|fire|scene|meta)$/i.test(filePath) || /\.(prefab|fire|scene|meta)$/i.test(fspath)) {
       return callback("\u573A\u666F\u3001\u9884\u5236\u4F53\u548C meta \u4E0D\u80FD\u901A\u8FC7\u6587\u672C\u7F16\u8F91\u5DE5\u5177\u4FEE\u6539\uFF0C\u8BF7\u4F7F\u7528\u5BF9\u5E94 MCP \u5DE5\u5177");
     }
-    const fs16 = require("fs");
-    if (!fs16.existsSync(fspath)) {
+    const fs17 = require("fs");
+    if (!fs17.existsSync(fspath)) {
       return callback(`\u6587\u4EF6\u4E0D\u5B58\u5728: ${fspath}`);
     }
     try {
@@ -6728,7 +6989,7 @@ CCProgram fs %{
     if (!fspath) {
       return callback(`\u627E\u4E0D\u5230\u6587\u4EF6\u6216 URL \u65E0\u6548: ${filePath}`);
     }
-    if (!fs13.existsSync(fspath)) {
+    if (!fs14.existsSync(fspath)) {
       return callback(`\u6587\u4EF6\u4E0D\u5B58\u5728: ${fspath}`);
     }
     try {
@@ -6767,12 +7028,12 @@ init_LogPreview();
 
 // src/core/CallActivity.ts
 init_define_MCP_BRIDGE_BUILD();
-var import_crypto5 = require("crypto");
+var import_crypto6 = require("crypto");
 init_LogPreview();
 var _CallActivity = class _CallActivity {
   constructor(tool, args = {}) {
     this.tool = tool;
-    this.callId = "call_" + (0, import_crypto5.randomBytes)(10).toString("hex");
+    this.callId = "call_" + (0, import_crypto6.randomBytes)(10).toString("hex");
     this.receivedAt = Date.now();
     this.startedAt = this.receivedAt;
     _CallActivity.totalCalls++;
@@ -6809,6 +7070,13 @@ var _CallActivity = class _CallActivity {
       logs,
       logsOmitted: Math.max(0, steps.length - 48),
       ...(result == null ? void 0 : result.kind) === "mcp-bridge.script.v1" ? { data: result.data, execution: result.execution, truncated: !!result.truncated, pending: !!result.pending } : {},
+      ...error && (result == null ? void 0 : result.recovery) && result.executed === false ? {
+        errorCode: result.code,
+        executed: false,
+        retrySafe: false,
+        editState: result.editState,
+        recovery: result.recovery
+      } : {},
       ...(result == null ? void 0 : result.executedCount) !== void 0 ? { executedCount: result.executedCount, nextOperationIndex: result.nextOperationIndex } : {}
     };
     _CallActivity.recent.unshift({
@@ -7160,7 +7428,7 @@ init_Logger();
 
 // src/IpcManager.ts
 init_define_MCP_BRIDGE_BUILD();
-var fs14 = __toESM(require("fs"));
+var fs15 = __toESM(require("fs"));
 var IpcManager = class {
   /**
    * 获取所有 IPC 消息列表
@@ -7168,11 +7436,11 @@ var IpcManager = class {
    */
   static getIpcMessages() {
     const docPath = Editor.url("packages://mcp-bridge/docs/IPC_MESSAGES.md");
-    if (!fs14.existsSync(docPath)) {
+    if (!fs15.existsSync(docPath)) {
       Editor.error(`[IPC \u7BA1\u7406\u5668] \u627E\u4E0D\u5230\u6587\u6863\u6587\u4EF6: ${docPath}`);
       return [];
     }
-    const content = fs14.readFileSync(docPath, "utf-8");
+    const content = fs15.readFileSync(docPath, "utf-8");
     const messages = [];
     const regex = /### `(.*?)`\r?\n([\s\S]*?)(?=### `|$)/g;
     let match;
@@ -7376,7 +7644,7 @@ function resolveBuildDest(projectPath, buildPath, actualPlatform) {
 // src/core/PanelStatus.ts
 init_define_MCP_BRIDGE_BUILD();
 var import_child_process2 = require("child_process");
-var path9 = __toESM(require("path"));
+var path10 = __toESM(require("path"));
 init_ProjectContext();
 function gitValue(projectPath, args) {
   return new Promise((resolve6) => (0, import_child_process2.execFile)(
@@ -7402,7 +7670,7 @@ async function queryPanelStatus(config) {
     updatedAt: (/* @__PURE__ */ new Date()).toISOString(),
     endpoint: config.active ? `http://${(config.host || "127.0.0.1").includes(":") ? "[" + config.host + "]" : config.host || "127.0.0.1"}:${config.port}${projectEndpoint()}` : "",
     projectContext: getProjectContext(),
-    cli: `node "${path9.join(projectPath, "packages/mcp-bridge/dist/mcp-proxy.js")}" ${config.port}`,
+    cli: `node "${path10.join(projectPath, "packages/mcp-bridge/dist/mcp-proxy.js")}" ${config.port}`,
     tools: configuredTools(projectPath, getToolsList()).length,
     resources: McpWrappers.getResourcesList().length,
     requests: CallActivity.totalCalls,
@@ -7422,9 +7690,9 @@ var PANEL_MENU_ACTIONS = {
   "open-project": { page: "main", target: "btnOpenProject", invoke: "click", waitFor: "dashboard" },
   "call-history": { page: "main", target: "callHistory" },
   "clear-calls": { page: "main", target: "btnClearCalls", invoke: "click" },
-  "logs": { page: "main", target: "logConsole" },
-  "copy-logs": { page: "main", target: "btnCopy", invoke: "click", waitFor: "server" },
-  "clear-logs": { page: "main", target: "btnClear", invoke: "click" },
+  "logs": { page: "logs", target: "logConsole" },
+  "copy-logs": { page: "logs", target: "btnCopy", invoke: "click" },
+  "clear-logs": { page: "logs", target: "btnClear", invoke: "click" },
   "toolchain": { page: "config", target: "toolchainSettings", waitFor: "clients" },
   "client": { page: "config", target: "mcpClientSelect", waitFor: "clients" },
   "scan-clients": { page: "config", target: "btnRefreshMcp", invoke: "click" },
@@ -7455,12 +7723,13 @@ var PANEL_MENU_ACTIONS = {
 };
 function openPanelMenu(editor, name) {
   if (!Object.prototype.hasOwnProperty.call(PANEL_MENU_ACTIONS, name)) throw new Error("\u672A\u77E5\u7684 MCP \u83DC\u5355\u64CD\u4F5C\uFF1A" + name);
-  editor.Panel.open("mcp-bridge", { menuAction: name });
+  editor.Panel.open(PANEL_MENU_ACTIONS[name].page === "logs" ? "mcp-bridge.logs" : "mcp-bridge", { menuAction: name });
 }
 
 // src/main.ts
 var autoStartTimer;
 var loaded = false;
+var stopObservingVisualChanges;
 module.exports = {
   "scene-script": "scene-script.js",
   openTestPanel() {
@@ -7470,7 +7739,7 @@ module.exports = {
     openPanelMenu(Editor, name);
   },
   querySpriteFrameUuid(event, uuid) {
-    const fs16 = require("fs");
+    const fs17 = require("fs");
     try {
       const url = Editor.assetdb.uuidToUrl(uuid);
       if (!url) {
@@ -7481,8 +7750,8 @@ module.exports = {
         return event.reply && event.reply(null, null);
       }
       const metaPath = fspath + ".meta";
-      if (fs16.existsSync(metaPath)) {
-        const meta = JSON.parse(fs16.readFileSync(metaPath, "utf8"));
+      if (fs17.existsSync(metaPath)) {
+        const meta = JSON.parse(fs17.readFileSync(metaPath, "utf8"));
         if (meta && meta.subMetas) {
           const subKeys = Object.keys(meta.subMetas);
           for (let k of subKeys) {
@@ -7504,6 +7773,8 @@ module.exports = {
     var _a;
     loaded = true;
     clearTimeout(autoStartTimer);
+    stopObservingVisualChanges == null ? void 0 : stopObservingVisualChanges();
+    stopObservingVisualChanges = EditorScreenshot.observeChanges(require("electron").ipcMain);
     Logger.info("MCP Bridge Plugin Loaded");
     try {
       const os2 = require("os");
@@ -7529,6 +7800,7 @@ module.exports = {
     }
   },
   unload() {
+    stopObservingVisualChanges == null ? void 0 : stopObservingVisualChanges();
     EditorInput.shutdown();
     loaded = false;
     clearTimeout(autoStartTimer);
@@ -7620,9 +7892,11 @@ module.exports = {
         this.startServer(port);
       }
     },
+    "get-logs"(event) {
+      event.reply(null, Logger.getLogs());
+    },
     "clear-logs"() {
       Logger.clearLogs();
-      Logger.info("\u65E5\u5FD7\u5DF2\u6E05\u7406");
     },
     // 修改场景中的节点（需要通过 scene-script）
     "set-node-property"(event, args) {
@@ -7726,8 +8000,8 @@ module.exports = {
         "Editor.Selection.curGlobalActivate"
       ];
       const checklistResults = {};
-      forumChecklist.forEach((path12) => {
-        const parts = path12.split(".");
+      forumChecklist.forEach((path13) => {
+        const parts = path13.split(".");
         let curr = global;
         let exists = true;
         for (const part of parts) {
@@ -7738,7 +8012,7 @@ module.exports = {
             break;
           }
         }
-        checklistResults[path12] = exists ? typeof curr === "function" ? `Available(${getArgs(curr)})` : "Available" : "Missing";
+        checklistResults[path13] = exists ? typeof curr === "function" ? `Available(${getArgs(curr)})` : "Available" : "Missing";
       });
       Logger.info(`[API \u68C0\u67E5\u5668] \u6807\u51C6\u5BF9\u8C61:
 ${JSON.stringify(report, null, 2)}`);
@@ -7746,12 +8020,12 @@ ${JSON.stringify(report, null, 2)}`);
 ${JSON.stringify(checklistResults, null, 2)}`);
       const ipcReport = {};
       const builtinPackages = ["scene", "builder", "assets"];
-      const fs16 = require("fs");
+      const fs17 = require("fs");
       builtinPackages.forEach((pkgName) => {
         try {
           const pkgPath = Editor.url(`packages://${pkgName}/package.json`);
-          if (pkgPath && fs16.existsSync(pkgPath)) {
-            const pkgData = JSON.parse(fs16.readFileSync(pkgPath, "utf-8"));
+          if (pkgPath && fs17.existsSync(pkgPath)) {
+            const pkgData = JSON.parse(fs17.readFileSync(pkgPath, "utf-8"));
             if (pkgData.messages) {
               ipcReport[pkgName] = Object.keys(pkgData.messages);
             } else {
@@ -7779,8 +8053,10 @@ ${JSON.stringify(ipcReport, null, 2)}`);
       try {
         const { injectMcpConfig: injectMcpConfig2 } = (init_McpConfigurator(), __toCommonJS(McpConfigurator_exports));
         const log = injectMcpConfig2(clientId === -1 ? void 0 : clientId);
+        Logger.success("MCP \u914D\u7F6E\u7ED3\u679C:\n" + log);
         if (event.reply) event.reply(null, log);
       } catch (e) {
+        Logger.error("MCP \u914D\u7F6E\u5931\u8D25: " + e.message);
         if (event.reply) event.reply(new Error("\u5199\u5165\u62A5\u9519: " + e.message));
       }
     },

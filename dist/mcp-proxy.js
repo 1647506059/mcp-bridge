@@ -22,7 +22,7 @@ var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__ge
 ));
 
 // <define:__MCP_BRIDGE_BUILD__>
-var define_MCP_BRIDGE_BUILD_default = { version: "1.7.0", buildId: "cace32e492364744e663a268d6cb42f5f96540a2b83df1f3afa16c149bcc9152", builtAt: "2026-11-05T09:16:27.063Z" };
+var define_MCP_BRIDGE_BUILD_default = { version: "1.7.1", buildId: "a34a1770f25e86a1b9cbba33dec170cdf6fc4c49a24feb9fc751a8bf6aae0681", builtAt: "2026-12-08T02:48:57.248Z" };
 
 // src/utils/AssetUrl.ts
 function isAssetRoot(url) {
@@ -164,6 +164,7 @@ alias(
   ["paths"],
   { paths: { type: "array", minItems: 1, maxItems: 500, items: { type: "string" }, description: "db://assets/ \u4E0B\u7684\u8D44\u6E90 URL\uFF0C\u4E0D\u5141\u8BB8\u8D44\u6E90\u6839\u76EE\u5F55\uFF1B\u4E0D\u8981\u518D\u4F20\u5355\u4E2A path" } }
 );
+aliases.find((item) => item.name === "move_asset").description = "\u79FB\u52A8\u8D44\u6E90\u5E76\u4FDD\u6301 UUID\uFF1B\u5148\u9884\u68C0\u76EE\u6807\u51B2\u7A81\uFF0C\u7B49\u5F85\u6682\u505C\u76D1\u542C\uFF0C\u53EA\u5BFC\u5165\u7F3A\u5931\u7236\u76EE\u5F55\uFF0C\u786E\u8BA4\u6E90/\u76EE\u6807/meta \u4E0E\u6570\u636E\u5E93\u4E00\u81F4\u5E76\u6062\u590D\u539F\u76D1\u542C\u3002ASSET_DESTINATION_EXISTS \u987B\u5148\u5904\u7406\u51B2\u7A81\uFF0C\u8D85\u65F6\u7981\u6B62\u76F4\u63A5\u91CD\u8BD5\u3002";
 function toolAlias(name) {
   const item = aliases.find((item2) => item2.name === name);
   if (!item) return null;
@@ -171,13 +172,14 @@ function toolAlias(name) {
   return { ...item, nodeKey };
 }
 function resolveToolAlias(name, args = {}) {
+  var _a, _b;
   const item = toolAlias(name);
   if (!item) return { name, args };
   const normalized = { ...item.defaults, ...args };
   if (item.action) normalized.action = item.action;
   if (item.defaults.type) normalized.type = item.defaults.type;
   if (item.defaults.componentType) normalized.componentType = item.defaults.componentType;
-  if (item.nodeKey && !normalized[item.nodeKey]) normalized[item.nodeKey] = normalized.uuid || normalized.nodeId || normalized.id;
+  if (item.nodeKey && normalized[item.nodeKey] == null) normalized[item.nodeKey] = (_b = (_a = normalized.uuid) != null ? _a : normalized.nodeId) != null ? _b : normalized.id;
   if (!normalized.componentType && normalized.componentName) normalized.componentType = normalized.componentName;
   if (name === "set_component_property") normalized.properties = { [normalized.propertyName]: normalized.value };
   if (name === "refresh_assets") normalized.properties = { path: normalized.path };
@@ -208,12 +210,12 @@ function granularTools(base) {
     };
   });
 }
-var READ_ONLY = /* @__PURE__ */ new Set(["get_selected_node", "get_scene_hierarchy", "find_gameobjects", "read_console", "validate_script", "run_script_diagnostics", "check_asset_ready", "validate_prefab", "search_project", "get_sha", "resolve_capture_coordinates", "inspect_asset_dependencies", "find_references", "get_project_info", "inspect_builder_targets", "get_active_instances"]);
+var READ_ONLY = /* @__PURE__ */ new Set(["get_selected_node", "get_scene_hierarchy", "find_gameobjects", "read_console", "validate_script", "run_script_diagnostics", "check_asset_ready", "validate_prefab", "search_project", "get_sha", "resolve_capture_coordinates", "inspect_asset_dependencies", "inspect_ui_assets", "find_references", "get_project_info", "inspect_builder_targets", "get_active_instances"]);
 var CATEGORY_NAMES = {
   project: ["get_project_info", "get_active_instances", "set_active_instance", "get_tool_catalog", "get_editor_state"],
   scene: ["get_selected_node", "get_scene_hierarchy", "find_gameobjects", "find_references", "set_node_name", "update_node_transform", "create_node", "create_scene", "open_scene", "save_scene", "scene_management"],
   prefabs: ["create_prefab", "open_prefab", "save_prefab", "close_prefab", "prefab_management", "modify_prefab_offline", "modify_scene_offline"],
-  diagnostics: ["validate_prefab", "validate_script", "run_script_diagnostics", "inspect_asset_dependencies", "inspect_builder_targets"],
+  diagnostics: ["validate_prefab", "validate_script", "run_script_diagnostics", "inspect_asset_dependencies", "inspect_builder_targets", "inspect_ui_assets"],
   assets: ["manage_asset", "check_asset_ready"],
   files: ["manage_script", "apply_text_edits", "get_sha", "search_project"],
   screenshots: ["capture_editor_screenshot", "resolve_capture_coordinates"],
@@ -297,6 +299,9 @@ function sceneCapabilityDefinitions() {
     annotations: { readOnlyHint: readOnly, destructiveHint: !readOnly, idempotentHint: readOnly, openWorldHint: false },
     inputSchema: { type: "object", properties: { ...selector, ...extra }, required }
   }));
+}
+function isSceneCapability(name) {
+  return specs.some((item) => item[0] === name);
 }
 function sceneCapabilityReadOnly(name) {
   var _a;
@@ -582,6 +587,7 @@ var _Logger = class _Logger {
       const removed = _Logger.logBuffer.shift();
       _Logger.bufferBytes -= Buffer.byteLength(removed.content) + 100;
     }
+    return entry;
   }
   /**
    * 获取日志文件路径
@@ -630,15 +636,14 @@ var _Logger = class _Logger {
    */
   static log(type, message) {
     message = truncateLogText(String(message));
-    const logEntry = {
+    const logEntry = _Logger.remember({
       time: _Logger.formatLocalTimeWithOffset(),
       type,
       content: message
-    };
-    _Logger.remember(logEntry);
+    });
     if (typeof Editor !== "undefined" && Editor && Editor.Ipc) {
       try {
-        Editor.Ipc.sendToPanel("mcp-bridge", "mcp-bridge:on-log", logEntry);
+        Editor.Ipc.sendToPanel("mcp-bridge.logs", "mcp-bridge:on-log", logEntry);
       } catch (_e) {
       }
     }
@@ -688,6 +693,12 @@ var _Logger = class _Logger {
   static clearLogs() {
     _Logger.logBuffer = [];
     _Logger.bufferBytes = 0;
+    if (typeof Editor !== "undefined" && (Editor == null ? void 0 : Editor.Ipc)) {
+      try {
+        Editor.Ipc.sendToPanel("mcp-bridge.logs", "mcp-bridge:on-logs-cleared");
+      } catch (_e) {
+      }
+    }
     _Logger.info("\u65E5\u5FD7\u5DF2\u6E05\u7406");
   }
 };
@@ -939,6 +950,9 @@ var AssetPatcher = class _AssetPatcher {
   /**
    * 安全创建资源 (V8 完美原子级联方案)
    */
+  static safeCreateDirectory(path4, callback) {
+    _AssetPatcher.safeCreateAsset(path4, null, callback);
+  }
   static safeCreateAsset(path4, content, originalCallback, postCreateModifier = null) {
     try {
       validateAssetUrl(path4);
@@ -967,10 +981,11 @@ var AssetPatcher = class _AssetPatcher {
     try {
       fs2.mkdirSync(deepTempPath, { recursive: true });
       const fileTempPath = pathMod.join(deepTempPath, fileName);
-      fs2.writeFileSync(fileTempPath, content);
+      if (content === null) fs2.mkdirSync(fileTempPath);
+      else fs2.writeFileSync(fileTempPath, content);
     } catch (e) {
       try {
-        fs2.rmdirSync(tempBase, { recursive: true });
+        fs2.rmSync(tempBase, { recursive: true, force: true });
       } catch (_) {
       }
       return originalCallback(`\u5728\u4E34\u65F6\u9694\u79BB\u533A\u5199\u5165\u6587\u4EF6\u5931\u8D25: ${e.message}`);
@@ -989,7 +1004,7 @@ var AssetPatcher = class _AssetPatcher {
       finished = true;
       clearTimeout(deadline);
       try {
-        fs2.rmdirSync(tempBase, { recursive: true });
+        fs2.rmSync(tempBase, { recursive: true, force: true });
       } catch (e) {
       }
       try {
@@ -1818,7 +1833,7 @@ function scriptToolDefinitions() {
     name,
     category: "execution",
     profile: name === "execute_javascript" ? "core" : "full",
-    description: "\u6267\u884C\u901A\u7528 JavaScript\uFF1B\u652F\u6301 return\u3001await\u3001run(env)\u3001module.exports \u51FD\u6570\u3002editor \u53EF\u8BBF\u95EE Editor/require/fs/path\uFF0Cscene \u53EF\u8BBF\u95EE cc/scene/director\u3002\u62E5\u6709\u7F16\u8F91\u5668\u8FDB\u7A0B\u6743\u9650\uFF0C\u975E\u5B89\u5168\u6C99\u7BB1\uFF1B\u8D85\u65F6\u4E0D\u4EE3\u8868\u53D6\u6D88\u526F\u4F5C\u7528\u3002",
+    description: "\u6267\u884C\u901A\u7528 JavaScript\uFF1B\u652F\u6301 return\u3001await\u3001run(env)\u3001module.exports \u51FD\u6570\u3002editor \u53EF\u8BBF\u95EE Editor/require/fs/path\uFF0Cscene \u53EF\u8BBF\u95EE cc/scene/director\uFF1B\u4E3B\u8FDB\u7A0B AssetDB \u67E5\u8BE2\u987B\u5728 editor \u6267\u884C\uFF0C2.4 \u6309 URL \u4F7F\u7528 Editor.assetdb.assetInfo(url)\uFF0C\u6309 UUID \u4F7F\u7528 assetInfoByUuid(uuid)\uFF0C\u4E0D\u5B58\u5728 assetInfoByUrl\uFF0CqueryInfoByUrl/Uuid \u4E0D\u4FDD\u8BC1\u53EF\u7528\u3002\u8C03\u7528\u524D\u7528 typeof \u6838\u5BF9 API\uFF1Bprocess/global \u672A\u76F4\u63A5\u6CE8\u5165\uFF0Ceditor \u9700\u7528 require('process')\u3002\u62E5\u6709\u7F16\u8F91\u5668\u8FDB\u7A0B\u6743\u9650\uFF0C\u975E\u5B89\u5168\u6C99\u7BB1\uFF1B\u8D85\u65F6\u4E0D\u4EE3\u8868\u53D6\u6D88\u526F\u4F5C\u7528\u3002",
     inputSchema: { type: "object", properties: {
       code: { type: "string", description: "JavaScript \u6E90\u7801\uFF0C\u6700\u591A 256KiB\u3002" },
       ...name === "execute_javascript" ? { context: { type: "string", enum: ["editor", "scene"] } } : {},
@@ -1830,6 +1845,10 @@ function scriptToolDefinitions() {
 }
 
 // src/tools/ToolRegistry.ts
+function uiAssetInsets() {
+  const required = ["top", "bottom", "left", "right"];
+  return { type: "object", properties: Object.fromEntries(required.map((side) => [side, { type: "integer", minimum: 0 }])), required };
+}
 var getToolsList = () => {
   const globalPrecautions = "\u3010AI \u5B89\u5168\u5B88\u5219\u3011: 1. \u6267\u884C\u4EFB\u4F55\u5199\u64CD\u4F5C\u524D\u5FC5\u987B\u5148\u901A\u8FC7 get_scene_hierarchy \u6216 manage_components(get) \u9A8C\u8BC1\u4E3B\u4F53\u5B58\u5728\u3002 2. \u4E25\u7981\u57FA\u4E8E\u5047\u8BBE\u76F2\u76EE\u731C\u6D4B\u5C5E\u6027\u540D\u3002 3. \u8D44\u6E90\u5C5E\u6027\uFF08\u5982 cc.Prefab\uFF09\u5FC5\u987B\u901A\u8FC7 UUID \u8FDB\u884C\u8D4B\u503C\u3002 4. \u4E25\u7981\u9891\u7E41\u5237\u65B0\u5168\u5C40\u8D44\u6E90 (refresh_editor)\uFF0C\u5FC5\u987B\u901A\u8FC7 properties.path \u6307\u5B9A\u5177\u4F53\u4FEE\u6539\u7684\u6587\u4EF6\u6216\u76EE\u5F55\u4EE5\u9632\u6B62\u7F16\u8F91\u5668\u957F\u671F\u5361\u6B7B\u3002";
   const base = [
@@ -1883,7 +1902,7 @@ var getToolsList = () => {
     },
     {
       name: "get_scene_hierarchy",
-      description: `\u83B7\u53D6\u5F53\u524D\u573A\u666F\u7684\u8282\u70B9\u6811\u7ED3\u6784\uFF08\u5305\u542B UUID\u3001\u540D\u79F0\u3001\u5B50\u8282\u70B9\u6570\uFF09\u3002\u82E5\u8981\u67E5\u8BE2\u8282\u70B9\u7EC4\u4EF6\u8BE6\u60C5\u7B49\uFF0C\u8BF7\u4F7F\u7528 manage_components\u3002`,
+      description: `\u83B7\u53D6\u5F53\u524D\u573A\u666F\u7684\u8282\u70B9\u6811\u7ED3\u6784\uFF08\u5305\u542B UUID\u3001\u540D\u79F0\u3001\u5B50\u8282\u70B9\u6570\u548C editState.sceneContext\uFF09\u3002\u6253\u5F00/\u5173\u95ED\u9884\u5236\u4F53\u6216\u5207\u6362\u573A\u666F\u540E\u5FC5\u987B\u4E22\u5F03\u65E7\u8282\u70B9 ID\uFF0C\u5148\u4E0D\u5E26 nodeId \u91CD\u65B0\u67E5\u8BE2\u3002\u67E5\u8BE2\u5931\u8D25\u987B\u505C\u6B62\u540E\u7EED\u4F9D\u8D56\u8C03\u7528\u3002`,
       inputSchema: {
         type: "object",
         properties: {
@@ -1951,7 +1970,7 @@ var getToolsList = () => {
     },
     {
       name: "open_scene",
-      description: `\u6253\u5F00\u573A\u666F\u6587\u4EF6\u3002\u6CE8\u610F\uFF1A\u8FD9\u662F\u4E00\u4E2A\u5F02\u6B65\u4E14\u8017\u65F6\u7684\u64CD\u4F5C\uFF0C\u6253\u5F00\u540E\u8BF7\u7B49\u5F85\u51E0\u79D2\u3002\u91CD\u8981\uFF1A\u5982\u679C\u662F\u65B0\u521B\u5EFA\u6216\u7A7A\u7684\u573A\u666F\uFF0C\u8BF7\u52A1\u5FC5\u5148\u521B\u5EFA\u5E76\u521D\u59CB\u5316\u57FA\u7840\u8282\u70B9\uFF08Canvas/Camera\uFF09\u3002`,
+      description: `\u6253\u5F00\u573A\u666F\u5E76\u7B49\u5F85\u76EE\u6807\u6839\u8282\u70B9\u5C31\u7EEA\u3002\u76EE\u6807\u5DF2\u7ECF\u6253\u5F00\u65F6\u8FD4\u56DE alreadyOpen:true\uFF0C\u7EE7\u7EED\u4F7F\u7528\u5F53\u524D\u5B9E\u4F8B\uFF1B\u9700\u91CD\u5F00\u65F6\u5148\u5207\u6362\u5230\u53E6\u4E00\u573A\u666F\u3002\u5207\u6362\u65F6\u4E22\u5F03\u65E7\u8282\u70B9 ID\uFF0C\u4ECE\u56DE\u6267\u7684 sceneContext \u548C\u5F53\u524D\u5C42\u7EA7\u91CD\u65B0\u5B9A\u4F4D\u3002uuid \u662F\u8D44\u6E90 UUID\u3002`,
       inputSchema: {
         type: "object",
         properties: {
@@ -1965,7 +1984,7 @@ var getToolsList = () => {
     },
     {
       name: "open_prefab",
-      description: `\u5728\u7F16\u8F91\u5668\u4E2D\u6253\u5F00\u9884\u5236\u4F53\u6587\u4EF6\u8FDB\u5165\u7F16\u8F91\u6A21\u5F0F\u3002\u6CE8\u610F\uFF1A\u8FD9\u662F\u4E00\u4E2A\u5F02\u6B65\u64CD\u4F5C\uFF0C\u6253\u5F00\u540E\u8BF7\u7B49\u5F85\u51E0\u79D2\u3002`,
+      description: `\u6253\u5F00\u9884\u5236\u4F53\u5E76\u7B49\u5F85\u76EE\u6807\u6839\u8282\u70B9\u5C31\u7EEA\u3002\u76EE\u6807\u5DF2\u7ECF\u6253\u5F00\u65F6\u8FD4\u56DE alreadyOpen:true\uFF1B\u9700\u91CD\u5F00\u65F6\u5148\u4FDD\u5B58\u5E76 close_prefab\uFF0C\u518D open_prefab\u3002\u5173\u5F00\u540E\u4E22\u5F03\u65E7\u8282\u70B9 ID\uFF0C\u6309\u65B0\u7684 sceneContext \u4E0E\u5C42\u7EA7\u91CD\u65B0\u5B9A\u4F4D\u3002uuid \u662F\u8D44\u6E90 UUID\uFF0CrootNodeId \u662F\u5F53\u524D\u5B9E\u4F8B\u8282\u70B9 ID\u3002`,
       inputSchema: {
         type: "object",
         properties: {
@@ -2488,11 +2507,25 @@ var getToolsList = () => {
     },
     {
       name: "inspect_asset_dependencies",
-      description: "\u53EA\u8BFB\u68C0\u67E5\u5F53\u524D assets \u4E2D prefab/fire/anim/mtl/json \u7684\u5E8F\u5217\u5316 __uuid__ \u4F9D\u8D56\uFF0C\u8FD4\u56DE\u5F15\u7528\u4F4D\u7F6E\u3001UUID\u3001AssetDB URL \u548C\u7F3A\u5931\u9879\uFF1Bcomplete:false \u4E0D\u80FD\u4F5C\u4E3A\u6821\u9A8C\u901A\u8FC7\uFF0C\u4E0D\u9A8C\u8BC1\u8FD0\u884C\u65F6\u52A8\u6001\u52A0\u8F7D\u6216\u8D44\u6E90\u5206\u5305\u89C4\u5219\u3002",
+      description: "\u53EA\u8BFB\u68C0\u67E5 prefab/fire/anim/mtl/json \u7684\u5E8F\u5217\u5316 UUID \u4F9D\u8D56\u3002\u6309 nextOffset \u548C sourceSha256 \u7EED\u9875\uFF0CmissingCount \u662F\u672C\u9875\u6570\u91CF\u3002\u6BCF\u4E2A UUID \u6700\u591A\u8FD4\u56DE 10 \u4E2A\u4F4D\u7F6E\uFF0C\u5E76\u6807\u8BB0\u603B\u4F4D\u7F6E\u6570\u53CA\u622A\u65AD\u3002complete:false \u65F6\u987B\u6838\u5BF9\u5168\u90E8\u9875\u3002",
       inputSchema: { type: "object", properties: {
         target: { type: "string", description: "\u8D44\u6E90 UUID \u6216 db://assets/ \u6587\u4EF6 URL" },
-        limit: { type: "integer", minimum: 1, maximum: 2e3, description: "\u68C0\u67E5\u4E0D\u540C\u4F9D\u8D56\u7684\u4E0A\u9650\uFF0C\u9ED8\u8BA4500" }
+        limit: { type: "integer", minimum: 1, maximum: 2e3, description: "\u6BCF\u9875\u4E0D\u540C UUID \u6570\uFF0C\u9ED8\u8BA4 500" },
+        offset: { type: "integer", minimum: 0, maximum: 1e5 },
+        sourceSha256: { type: "string", description: "\u7EED\u9875\u65F6\u4F20\u524D\u4E00\u9875\u7684\u6E90\u6587\u4EF6 SHA-256\uFF0C\u68C0\u6D4B\u5206\u9875\u671F\u95F4\u7684\u53D8\u66F4" }
       }, required: ["target"] }
+    },
+    {
+      name: "inspect_ui_assets",
+      description: "\u53EA\u8BFB\u9884\u68C0 Creator 2.4 \u72EC\u7ACB PNG \u5207\u56FE\uFF0C\u9010\u9879\u8FD4\u56DE SpriteFrame \u5BFC\u5165\u8EAB\u4EFD\u3001\u88C1\u5207\u548C\u4E5D\u5BAB\u683C\u5143\u6570\u636E\u3001\u6309\u5BFC\u5165\u9608\u503C\u5B9E\u6D4B\u7684 PNG \u900F\u660E\u7559\u8FB9\u53CA\u95EE\u9898\u3002\u53EA\u63A5\u53D7\u5F53\u524D assets \u4E0B\u7684\u6E90 PNG\u3002",
+      inputSchema: { type: "object", properties: {
+        entries: { type: "array", minItems: 1, maxItems: 50, items: { type: "object", properties: {
+          path: { type: "string", description: "\u6E90 PNG \u7684 db://assets/ URL" },
+          frameUuid: { type: "string", description: "\u671F\u671B\u7684 SpriteFrame \u5B50\u8D44\u6E90 UUID\uFF1B\u5F53\u6E90\u56FE\u6709\u591A\u4E2A\u5E27\u65F6\u5FC5\u586B" },
+          border: uiAssetInsets(),
+          padding: uiAssetInsets()
+        }, required: ["path"] } }
+      }, required: ["entries"] }
     },
     {
       name: "find_references",
@@ -2618,9 +2651,29 @@ var getToolsList = () => {
       }
     }
   ];
+  const guarded = /* @__PURE__ */ new Set([
+    "get_scene_hierarchy",
+    "manage_components",
+    "update_node_transform",
+    "create_node",
+    "create_prefab",
+    "prefab_management",
+    "button_events",
+    "manage_animation",
+    "save_scene",
+    "save_prefab",
+    "close_prefab",
+    "batch_execute"
+  ]);
   return [...base, ...granularTools(base), ...scriptToolDefinitions(), ...sceneCapabilityDefinitions(), ...projectFileDefinitions(), ...editorCapabilityDefinitions()].map((tool) => capabilityMetadata({ ...tool, inputSchema: {
     ...tool.inputSchema,
-    properties: { ...tool.inputSchema.properties, expected_context: { type: "string", description: "\u72EC\u7ACB\u6838\u5BF9\u9879\u76EE\u540E\u53D6\u5F97\u7684\u5B9E\u4F8B\u51ED\u8BC1\uFF1B\u7F16\u8F91\u5668\u91CD\u8F7D\u540E\u987B\u91CD\u65B0\u7ED1\u5B9A" } }
+    properties: {
+      ...tool.inputSchema.properties,
+      expected_context: { type: "string", description: "\u72EC\u7ACB\u6838\u5BF9\u9879\u76EE\u540E\u53D6\u5F97\u7684\u5B9E\u4F8B\u51ED\u8BC1\uFF1B\u7F16\u8F91\u5668\u91CD\u8F7D\u540E\u987B\u91CD\u65B0\u7ED1\u5B9A" },
+      ...guarded.has(tool.aliasFor || tool.name) || isSceneCapability(tool.name) ? {
+        expected_scene_context: { type: "string", description: "\u4F7F\u7528\u6700\u8FD1\u6253\u5F00\u56DE\u6267\u7684 sceneContext \u6216\u5C42\u7EA7\u7684 editState.sceneContext\uFF1B\u53D8\u5316\u65F6\u62D2\u7EDD\u6267\u884C\uFF0C\u987B\u91CD\u65B0\u5B9A\u4F4D\u8282\u70B9\uFF0C\u7981\u6B62\u76F2\u76EE\u91CD\u8BD5" }
+      } : {}
+    }
   } }));
 };
 
@@ -2655,6 +2708,7 @@ var UI_TOOLS = /* @__PURE__ */ new Set([
   "capture_editor_screenshot",
   "resolve_capture_coordinates",
   "inspect_asset_dependencies",
+  "inspect_ui_assets",
   "manage_asset",
   "check_asset_ready",
   "button_events",
@@ -2777,18 +2831,15 @@ var offlineRounds = 0;
 var monitorRound = 0;
 var START_PORT = 8200;
 var END_PORT = 8210;
-var configuredProjectPath = process.env.MCP_BRIDGE_PROJECT_PATH || null;
+var bundledProjectRoot = resolveProjectRootFromProxyDir(__dirname);
+var configuredProjectPath = process.env.MCP_BRIDGE_PROJECT_PATH || bundledProjectRoot;
 var COCOS_HOST = process.env.MCP_BRIDGE_HOST || "127.0.0.1";
 var cachedProjectPath = configuredProjectPath;
-var bundledProjectRoot = resolveProjectRootFromProxyDir(__dirname);
-if (!cachedProjectPath && bundledProjectRoot) {
-  cachedProjectPath = bundledProjectRoot;
-}
 function getScanPorts() {
   const extras = [];
   if (COCOS_PORT) extras.push(COCOS_PORT);
   if (globalActivePort) extras.push(globalActivePort);
-  const projectRoot = bundledProjectRoot || cachedProjectPath;
+  const projectRoot = configuredProjectPath || cachedProjectPath;
   if (projectRoot) {
     try {
       const raw = fs6.readFileSync(pathModule3.join(projectRoot, "settings", "mcp-bridge.json"), "utf8");
@@ -3010,13 +3061,18 @@ function selectInstance(instances, allowOffline = false) {
   var _a;
   if (globalActivePort !== null) {
     const selected = instances.find((instance) => instance.port === globalActivePort);
-    if (selected && pathModule3.resolve(selected.projectPath) !== activeProjectPath) {
+    if (selected && normalizeProjectPath(selected.projectPath) !== normalizeProjectPath(activeProjectPath)) {
       throw new Error("\u7ED1\u5B9A\u7AEF\u53E3\u7684\u5DE5\u7A0B\u8EAB\u4EFD\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0 set_active_instance \u540E\u518D\u64CD\u4F5C");
     }
     if (selected && activeInstancePin && ((_a = selected.projectContext) == null ? void 0 : _a.expected_context) !== activeInstancePin) throw new Error("EDITOR_INSTANCE_CHANGED\uFF1A\u7F16\u8F91\u5668\u5B9E\u4F8B\u5DF2\u91CD\u8F7D\uFF0C\u8BF7\u91CD\u65B0 set_active_instance");
     if (!selected && !allowOffline) throw new Error("\u7ED1\u5B9A\u7684 Cocos \u9879\u76EE\u5B9E\u4F8B\u5DF2\u79BB\u7EBF\uFF0C\u8BF7\u7B49\u5F85\u6062\u590D\u6216\u91CD\u65B0\u7ED1\u5B9A");
     cachedProjectPath = activeProjectPath;
     return selected || null;
+  }
+  if (configuredProjectPath) {
+    const matching = instances.filter((instance) => normalizeProjectPath(instance.projectPath) === normalizeProjectPath(configuredProjectPath));
+    if (instances.length && !matching.length && !allowOffline) throw new Error("PROJECT_CONTEXT_MISMATCH\uFF1A\u5728\u7EBF\u5B9E\u4F8B\u4E0D\u662F\u914D\u7F6E\u7ED1\u5B9A\u7684\u5DE5\u7A0B\uFF1A" + configuredProjectPath);
+    instances = matching;
   }
   if (instances.length > 1) throw new Error("Multiple Cocos instances detected\uFF0C\u8BF7\u5148 set_active_instance \u6307\u5B9A\u552F\u4E00\u5DE5\u7A0B");
   if (instances.length === 0) {
@@ -3026,7 +3082,6 @@ function selectInstance(instances, allowOffline = false) {
     }
     throw new Error("\u672A\u6FC0\u6D3B\u4EFB\u4F55 Cocos \u9879\u76EE\u5B9E\u4F8B\uFF0C\u8BF7\u5148 set_active_instance \u7ED1\u5B9A\u5728\u7EBF\u5DE5\u7A0B\uFF0C\u6216\u663E\u5F0F\u914D\u7F6E MCP_BRIDGE_PROJECT_PATH \u8FDB\u884C\u79BB\u7EBF\u7F16\u8F91");
   }
-  if (configuredProjectPath && normalizeProjectPath(instances[0].projectPath) !== normalizeProjectPath(configuredProjectPath)) throw new Error("PROJECT_CONTEXT_MISMATCH\uFF1A\u5728\u7EBF\u5B9E\u4F8B\u4E0D\u662F\u914D\u7F6E\u7ED1\u5B9A\u7684\u5DE5\u7A0B");
   cachedProjectPath = instances[0].projectPath;
   return instances[0];
 }
@@ -3194,7 +3249,11 @@ function handleRequest(req) {
           sendError(id, -32e3, "\u76EE\u6807\u7AEF\u53E3\u4E0D\u662F\u5728\u7EBF Cocos \u9879\u76EE\uFF0C\u539F\u7ED1\u5B9A\u4FDD\u6301\u4E0D\u53D8");
           return;
         }
-        const expectedPath = params.arguments.projectPath || configuredProjectPath;
+        if (configuredProjectPath && params.arguments.projectPath && normalizeProjectPath(params.arguments.projectPath) !== normalizeProjectPath(configuredProjectPath)) {
+          sendError(id, -32e3, "PROJECT_CONTEXT_MISMATCH\uFF1A\u7ED1\u5B9A\u53C2\u6570\u4E0D\u80FD\u8986\u76D6\u4EE3\u7406\u7684\u5DE5\u7A0B\u914D\u7F6E");
+          return;
+        }
+        const expectedPath = configuredProjectPath || params.arguments.projectPath;
         if (expectedPath && normalizeProjectPath(instance.projectPath) !== normalizeProjectPath(expectedPath)) {
           sendError(id, -32e3, "PROJECT_CONTEXT_MISMATCH\uFF1A\u7AEF\u53E3\u5BF9\u5E94\u5DE5\u7A0B\u4E0E\u9884\u671F\u8DEF\u5F84\u4E0D\u7B26");
           return;

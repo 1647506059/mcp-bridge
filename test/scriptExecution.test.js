@@ -15,6 +15,15 @@ test('脚本日志独立限量，错误携带日志且不污染宿主控制台',
   assert.equal(packet.error.message, '失败'); assert.equal(packet.execution.logs.length, 50); assert.equal(packet.execution.logsOmitted, 10);
 });
 
+test('不存在的 AssetDB 方法返回可执行的 2.4 修正提示，正确方法可直接使用', async () => {
+  const environment = { context: 'editor', Editor: { assetdb: { assetInfo: url => ({ url, uuid: 'prefab-id' }) } } };
+  const bad = await startJavascript({ code: 'return Editor.assetdb.assetInfoByUrl("db://assets/a.prefab");' }, environment).completion;
+  assert.match(bad.error.message, /assetInfoByUrl is not a function/);
+  assert.match(bad.error.message, /Editor\.assetdb\.assetInfo\(url\)/);
+  const good = await startJavascript({ code: 'return Editor.assetdb.assetInfo("db://assets/a.prefab");' }, environment).completion;
+  assert.equal(good.error, undefined); assert.equal(good.data.uuid, 'prefab-id');
+});
+
 test('循环引用和getter安全裁剪，同步死循环在截止后返回错误', async () => {
   const packet = await startJavascript({ code: 'const a={}; a.self=a; Object.defineProperty(a,"bad",{enumerable:true,get(){throw Error("不应访问");}}); return a;' }, { context: 'editor' }).completion;
   assert.equal(packet.data.self, '[Circular]'); assert.equal(packet.data.bad, '[Accessor]'); assert.equal(packet.truncated, true);

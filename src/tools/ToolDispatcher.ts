@@ -1,4 +1,5 @@
 import { EditorScreenshot, isMutatingCall } from "./EditorScreenshot";
+import { inspectUiAssets } from "./UiAssetPreflight";
 import { EditorInput } from "./EditorInput";
 import { mutatesProject } from "../core/ProjectContext";
 import { atomicWrite, readBounded } from "../utils/AtomicFile";
@@ -198,25 +199,6 @@ export class ToolDispatcher {
       }
   }
 
-  static _ensureParentDirSync(targetPath: string) {
-      const ext = pathModule.extname(targetPath);
-      let dir = targetPath;
-      if (ext) { dir = pathModule.dirname(targetPath); }
-      if (dir === 'db://assets') return false;
-      const fsPath = Editor.assetdb.urlToFspath(dir);
-      if (!fsPath) return false;
-      if (!fs.existsSync(fsPath)) {
-          const parentDir = pathModule.dirname(dir);
-          this._ensureParentDirSync(parentDir);
-          const dirName = pathModule.basename(dir);
-          const parentFsPath = Editor.assetdb.urlToFspath(parentDir);
-          fs.mkdirSync(pathModule.join(parentFsPath, dirName));
-          Editor.assetdb.refresh(dir);
-          return true;
-      }
-      return false;
-  }
-
   static generateFileId() { return AssetPatcher.generateFileId(); }
   static fixPrefabRootFileId(fp: any) { return AssetPatcher.fixPrefabRootFileId(fp); }
 
@@ -228,11 +210,13 @@ export class ToolDispatcher {
         } catch (err) { callback(err.message); return; }
         const alias = resolveToolAlias(name, args);
         if (alias.name !== name) {
-            const descriptor = toolAlias(name), parentPath = alias.name === "create_node" && args.parentPath && !args.parentId;
-            if ((descriptor.nodeKey && !alias.args[descriptor.nodeKey] && (args.path || args.name)) || parentPath) {
-                return CommandQueue.callSceneScriptWithTimeout("mcp-bridge", "execute-capability", { tool: "resolve_node", args: parentPath ? { path: args.parentPath } : args }, (err, node) => {
-                    if (err) return callback(err);
-                    ToolDispatcher.handleMcpCall(alias.name, { ...alias.args, [parentPath ? "parentId" : descriptor.nodeKey]: node.uuid }, callback, true);
+            const descriptor = toolAlias(name), parentPath = alias.name === "create_node" && args.parentPath && args.parentId == null;
+            if ((descriptor.nodeKey && alias.args[descriptor.nodeKey] == null && (args.path || args.name)) || parentPath) {
+                return CommandQueue.callSceneScriptWithTimeout("mcp-bridge", "execute-capability", { tool: "resolve_node", args: parentPath ? { path: args.parentPath, expected_scene_context: args.expected_scene_context } : args }, (err, node) => {
+                    if (err) return callback(err, node);
+                    if (!node.editState?.sceneContext) return callback("定位结果缺少编辑实例凭证，请重新查询当前层级");
+                    ToolDispatcher.handleMcpCall(alias.name, { ...alias.args, expected_scene_context: node.editState.sceneContext,
+                        [parentPath ? "parentId" : descriptor.nodeKey]: node.uuid }, callback, true);
                 });
             }
             return ToolDispatcher.handleMcpCall(alias.name, alias.args, callback, true);
@@ -269,6 +253,8 @@ export class ToolDispatcher {
                 try { callback(null, EditorScreenshot.resolveCoordinates(args)); } catch (err) { callback(err.message); } break;
             case "inspect_asset_dependencies":
                 inspectAssetDependencies(args, Editor.assetdb).then(result => callback(null, result), err => callback(err.message)); break;
+            case "inspect_ui_assets":
+                inspectUiAssets(args, Editor.assetdb, require("electron").nativeImage).then(result => callback(null, result), err => callback(err.message)); break;
 
 			case "get_selected_node":
 				const ids = Editor.Selection.curSelection("node");
@@ -281,7 +267,7 @@ export class ToolDispatcher {
 
 			case "save_scene":
 				ToolDispatcher.isSceneBusy = true;
-				CommandQueue.callSceneScriptWithTimeout("mcp-bridge", "save-scene", {}, (err, res) => {
+                CommandQueue.callSceneScriptWithTimeout("mcp-bridge", "save-scene", args, (err, res) => {
 					ToolDispatcher.isSceneBusy = false;
 					callback(err, res);
 				});
@@ -290,7 +276,7 @@ export class ToolDispatcher {
 			case "save_prefab":
 				ToolDispatcher.isSceneBusy = true;
 				// addLog("info", "调用场景脚本保存预制体...");
-				CommandQueue.callSceneScriptWithTimeout("mcp-bridge", "save-prefab", {}, (err, res) => {
+                CommandQueue.callSceneScriptWithTimeout("mcp-bridge", "save-prefab", args, (err, res) => {
 					ToolDispatcher.isSceneBusy = false;
 					callback(err, res);
 				});
@@ -299,7 +285,7 @@ export class ToolDispatcher {
 			case "close_prefab":
 				ToolDispatcher.isSceneBusy = true;
 				// addLog("info", "调用场景脚本退出预制体模式...");
-				CommandQueue.callSceneScriptWithTimeout("mcp-bridge", "close-prefab", {}, (err, res) => {
+                CommandQueue.callSceneScriptWithTimeout("mcp-bridge", "close-prefab", args, (err, res) => {
 					ToolDispatcher.isSceneBusy = false;
 					callback(err, res);
 				});
@@ -314,7 +300,7 @@ export class ToolDispatcher {
 				CommandQueue.callSceneScriptWithTimeout("mcp-bridge", "update-node-transform", args, (err, result) => {
 					if (err) {
 						// addLog("error", `Transform update failed: ${err}`);
-						callback(err);
+                        callback(err, result);
 					} else {
 						callback(null, "变换信息已更新");
 					}
@@ -344,7 +330,7 @@ export class ToolDispatcher {
 				}
 
 				// 节点重命名已移至 scene-script 的 create-prefab 中同步执行，消除 IPC 竞态
-				ToolDispatcher._createPrefabViaSceneScript(args.nodeId, prefabUrl, nodeName, callback);
+				ToolDispatcher._createPrefabViaSceneScript(args.nodeId, prefabUrl, nodeName, callback, args.expected_scene_context);
 				break;
 			}
 
@@ -597,11 +583,11 @@ export class ToolDispatcher {
 	 * @param {Function} callback 完成回调 (err, result)
 	 */
 
-  static _createPrefabViaSceneScript(nodeId, prefabUrl, nodeName, callback) {
-		CommandQueue.callSceneScriptWithTimeout("mcp-bridge", "create-prefab", { nodeId, nodeName }, (err, serializedData) => {
+  static _createPrefabViaSceneScript(nodeId, prefabUrl, nodeName, callback, expected_scene_context?) {
+		CommandQueue.callSceneScriptWithTimeout("mcp-bridge", "create-prefab", { nodeId, nodeName, expected_scene_context }, (err, serializedData) => {
 			if (err) {
 				// addLog("error", `[create-prefab] 序列化节点失败: ${err}`);
-				return callback(err);
+				return callback(err, serializedData);
 			}
 
 			if (!serializedData) {
@@ -735,7 +721,8 @@ export default class NewScript extends cc.Component {
             }, callback);
             return;
         }
-        executeBatch(args, allowedTools, (tool, params, done) => ToolDispatcher.handleMcpCall(tool, params, done), callback);
+        executeBatch(args, allowedTools, (tool, params, done) => ToolDispatcher.handleMcpCall(tool,
+            args.expected_scene_context === undefined ? params : { ...params, expected_scene_context: args.expected_scene_context }, done), callback);
     }
 
     static executeJavascript(name, args, callback) {
@@ -799,56 +786,7 @@ export default class NewScript extends cc.Component {
 				break;
 
 			case "move":
-				if (!Editor.assetdb.exists(path)) {
-					return callback(`源资源不存在: ${path}`);
-				}
-				if (!targetPath) {
-					return callback(`未提供目标路径 targetPath`);
-				}
-
-				// 对于 move 操作，虽然我们可以使用 safeCreateAsset 的目录创建和刷新思路，
-				// 但是它本质是一个 move 而不是 create。所以我们需要手动预创建目录并刷新。
-				let hasNewDir = false;
-				try {
-					if (typeof ToolDispatcher._ensureParentDirSync !== "function") {
-						let allKeys = [];
-						for (let k in Editor.assetdb) {
-							allKeys.push(k);
-						}
-						const dbMethods = allKeys.filter(
-							(k) => k.toLowerCase().includes("move") || k.toLowerCase().includes("dir"),
-						);
-						// addLog("warn", `[2.4.10 Debug] \`ToolDispatcher._ensureParentDirSync\` is missing.`);
-						// addLog("warn", `[2.4.10 Debug] Editor.assetdb 相关 API: ${dbMethods.join(", ")}`);
-
-						// 在 2.4.10 中不存在此同步方法，跳过手动创建目录，直接让原有 move 接口处理看效果
-						hasNewDir = false;
-					} else {
-						hasNewDir = ToolDispatcher._ensureParentDirSync(targetPath);
-					}
-				} catch (e) {
-					// addLog("error", `[2.4.10 Debug] 创建物理目录异常: ${e.message}`);
-					return callback(`创建物理目录失败: ${e.message}`);
-				}
-
-				const onMoveComplete = (err) => {
-					if (!Editor.App.focused) {
-						Editor.AssetDB.runDBWatch("on");
-					}
-					if (err) return callback(err);
-
-					if (hasNewDir) {
-						const dirUrl = targetPath.substring(0, targetPath.lastIndexOf("/"));
-						Editor.assetdb.refresh(dirUrl, (refreshErr) => {
-							callback(refreshErr, refreshErr ? null : `资源已移动到: ${targetPath}`);
-						});
-					} else {
-						callback(null, `资源已移动到: ${targetPath}`);
-					}
-				};
-
-				Editor.AssetDB.runDBWatch("off");
-				Editor.assetdb.move(path, targetPath, onMoveComplete);
+                EditorWriteTools.moveAsset(path, targetPath, callback);
 				break;
 
 			case "get_info":
@@ -990,7 +928,7 @@ export default class NewScript extends cc.Component {
 
 				// 节点重命名已移至 scene-script 的 create-prefab 中同步执行，消除 IPC 竞态
 				const createdPrefabUrl = `${targetDir}/${prefabName}.prefab`;
-				ToolDispatcher._createPrefabViaSceneScript(nodeId, createdPrefabUrl, prefabName, callback);
+				ToolDispatcher._createPrefabViaSceneScript(nodeId, createdPrefabUrl, prefabName, callback, args.expected_scene_context);
 				break;
 
 			case "save": // 兼容 AI 幻觉
@@ -1016,6 +954,7 @@ export default class NewScript extends cc.Component {
 					{
 						prefabUuid: prefabUuid,
 						parentId: parentId,
+						expected_scene_context: args.expected_scene_context,
 					},
 					callback,
 				);

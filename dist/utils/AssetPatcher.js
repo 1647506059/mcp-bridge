@@ -108,6 +108,9 @@ class AssetPatcher {
     /**
      * 安全创建资源 (V8 完美原子级联方案)
      */
+    static safeCreateDirectory(path, callback) {
+        AssetPatcher.safeCreateAsset(path, null, callback);
+    }
     static safeCreateAsset(path, content, originalCallback, postCreateModifier = null) {
         try {
             (0, AssetUrl_1.validateAssetUrl)(path);
@@ -137,11 +140,14 @@ class AssetPatcher {
         try {
             fs.mkdirSync(deepTempPath, { recursive: true });
             const fileTempPath = pathMod.join(deepTempPath, fileName);
-            fs.writeFileSync(fileTempPath, content);
+            if (content === null)
+                fs.mkdirSync(fileTempPath);
+            else
+                fs.writeFileSync(fileTempPath, content);
         }
         catch (e) {
             try {
-                fs.rmdirSync(tempBase, { recursive: true });
+                fs.rmSync(tempBase, { recursive: true, force: true });
             }
             catch (_) { }
             return originalCallback(`在临时隔离区写入文件失败: ${e.message}`);
@@ -162,7 +168,7 @@ class AssetPatcher {
             finished = true;
             clearTimeout(deadline);
             try {
-                fs.rmdirSync(tempBase, { recursive: true });
+                fs.rmSync(tempBase, { recursive: true, force: true });
             }
             catch (e) { }
             try {

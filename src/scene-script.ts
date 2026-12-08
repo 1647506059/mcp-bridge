@@ -7,9 +7,11 @@ import { executeBatch, SCENE_BATCH_METHODS } from "./tools/BatchOperations";
 import { getToolsList } from "./tools/ToolRegistry";
 import { buttonEvents } from "./tools/ButtonEvents";
 import { startJavascript } from "./tools/ScriptExecution";
-import { executeSceneCapability } from "./tools/SceneCapabilities";
+import { executeSceneCapability, NodeResolutionError } from "./tools/SceneCapabilities";
 import { UndoGroups } from "./tools/UndoGroups";
+import { SceneContext } from "./tools/SceneContext";
 const undoGroups = new UndoGroups();
+const sceneContext = new SceneContext();
 
 let activeSceneBatch: any = null;
 function notifySceneChanged(event, uuid?: string) {
@@ -74,8 +76,12 @@ const sceneTools = {
         } catch (err) { event.reply(new Error(err.message || err)); }
     },
     "execute-capability": async function (event, request) {
-        try { event.reply(null, await executeSceneCapability(request.tool, request.args, cc, findNode, loadSceneAsset, uuid => notifySceneChanged(event, uuid))); }
-        catch (err) { event.reply(new Error(err.message || err)); }
+        try {
+            const result: any = await executeSceneCapability(request.tool, request.args, cc, findNode, loadSceneAsset, uuid => notifySceneChanged(event, uuid));
+            if (["resolve_node", "get_scene_info", "inspect_node"].includes(request.tool)) result.editState = sceneContext.read(cc, Editor);
+            event.reply(null, result);
+        }
+        catch (err) { event.reply(new Error(err.message || err), err instanceof NodeResolutionError ? sceneContext.recovery("NODE_NOT_FOUND", cc, Editor) : undefined); }
     },
     "execute-scene-batch": function (event, args) {
         if (activeSceneBatch) return event.reply(new Error("场景批处理正在执行"));
@@ -101,6 +107,7 @@ const sceneTools = {
             if (cc.director.getScene() !== scene) return done("场景已变化，未执行该步骤");
             const method = Object.prototype.hasOwnProperty.call(SCENE_BATCH_METHODS, tool) && SCENE_BATCH_METHODS[tool];
             if (!method) return done("该工具不支持场景批处理");
+            if (args.expected_scene_context !== undefined) params = { ...params, expected_scene_context: args.expected_scene_context };
             if (tool === "create_node") params = { ...params, defaultSpriteUuid: args.defaultSpriteUuid };
             const pending = sceneTools[method]({ reply: done, mcpBatchNotifications: notifications }, params);
             if (pending?.catch) pending.catch(done);
@@ -115,7 +122,7 @@ const sceneTools = {
             const scene: any = cc.director.getScene();
             const activeRoot = scene && scene.children.find(child => child._prefab && child._prefab.asset);
             const mode = Editor.require("scene://edit-mode").curMode();
-            event.reply(null, { rootId: root && root.uuid, assetUuid: asset && asset._uuid,
+            event.reply(null, { rootId: root && root.uuid, assetUuid: asset && asset._uuid, sceneContext: sceneContext.read(cc, Editor).sceneContext,
                 mode: mode && mode.name, activePrefabUuid: activeRoot && activeRoot._prefab.asset._uuid });
         } catch (err) { event.reply(new Error(err.message || err)); }
     },
@@ -136,16 +143,7 @@ const sceneTools = {
     },
     "get-edit-state": function (event) {
         try {
-            const editMode = Editor.require("scene://edit-mode");
-            const mode = editMode.curMode();
-            const scene: any = cc.director.getScene();
-            const root = scene && scene.children.find(node => node._prefab && node._prefab.asset);
-            event.reply(null, {
-                mode: mode && mode.name,
-                sceneUuid: scene && scene.uuid,
-                prefabUuid: root && root._prefab.asset._uuid,
-                url: mode && mode.title,
-            });
+            event.reply(null, sceneContext.read(cc, Editor));
         } catch (e) { event.reply(new Error("读取编辑模式失败: " + e.message)); }
     },
     /**
@@ -196,10 +194,10 @@ const sceneTools = {
         const scene = cc.director.getScene();
 
         let rootNode = scene;
-        if (nodeId) {
+        if (nodeId !== null) {
             rootNode = findNode(nodeId);
             if (!rootNode) {
-                if (event.reply) event.reply(new Error(`找不到指定的起始节点: ${nodeId}`));
+                if (event.reply) event.reply(new Error(`NODE_NOT_FOUND: 找不到指定的起始节点: ${nodeId}`), sceneContext.recovery("NODE_NOT_FOUND", cc, Editor));
                 return;
             }
         }
@@ -276,6 +274,7 @@ const sceneTools = {
 
         try {
             const hierarchy = dumpNodes(rootNode, 0);
+            if (hierarchy) hierarchy.editState = sceneContext.read(cc, Editor);
             if (event.reply) event.reply(null, hierarchy);
         } catch (err) { event.reply(err); }
     },
@@ -571,7 +570,7 @@ const sceneTools = {
                     if (event.reply) event.reply(null, results);
                 } else {
                     const target = findNode(nodeId);
-                    if (!target) throw new Error("找不到节点");
+                    if (!target) return event.reply(new Error("NODE_NOT_FOUND: 找不到节点: " + nodeId), sceneContext.recovery("NODE_NOT_FOUND", cc, Editor));
                     if (event.reply) event.reply(null, queryComponents(target, args, cc));
                 }
             } catch (err) { if (event.reply) event.reply(new Error(`获取组件失败: ${err.message}`)); }
@@ -1823,5 +1822,19 @@ const sceneTools = {
         }
     },
 };
+
+// 在场景进程内检查凭证，校验和执行之间不再多一次 IPC，避免切换竞态。
+for (const method of Object.keys(sceneTools)) {
+    const handler = sceneTools[method];
+    sceneTools[method] = function (event, args) {
+        try {
+            const expected = method === "execute-capability" ? args?.args?.expected_scene_context : args?.expected_scene_context;
+            if (expected !== undefined && expected !== sceneContext.read(cc, Editor).sceneContext) {
+                return event.reply(new Error("SCENE_CONTEXT_CHANGED: 编辑场景或预制体实例已变化，请重新获取节点后再操作"), sceneContext.recovery("SCENE_CONTEXT_CHANGED", cc, Editor));
+            }
+            return handler.call(this, event, args);
+        } catch (err) { if (event.reply) event.reply(err); }
+    };
+}
 
 export = sceneTools;
