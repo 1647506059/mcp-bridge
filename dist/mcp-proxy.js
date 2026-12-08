@@ -22,7 +22,7 @@ var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__ge
 ));
 
 // <define:__MCP_BRIDGE_BUILD__>
-var define_MCP_BRIDGE_BUILD_default = { version: "1.7.4", buildId: "3c4ebc1a47b068a8276eb7bd8d7ad019a4c47963d60527302ba6e9296f22c02c", builtAt: "2026-12-08T03:12:51.562Z" };
+var define_MCP_BRIDGE_BUILD_default = { version: "1.7.5", buildId: "0581bcc559d224395d6219281cbad5cac12c8a2cc457c06bee6a235c20bda18c", builtAt: "2026-12-08T08:06:44.980Z" };
 
 // src/utils/AssetUrl.ts
 function isAssetRoot(url) {

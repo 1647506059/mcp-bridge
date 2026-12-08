@@ -468,17 +468,27 @@ Editor.Panel.extend({
 		const client = this.mcpClientsData.find((c) => c.id === clientId);
 		if (!client) return;
 
-		let statusHtml = `<div style="word-break: break-all;">储存路径: <span style="color:#aaa">${client.path || "未知"}</span></div>`;
+		const pathRow = document.createElement("div"), badge = document.createElement("div");
+		pathRow.style.wordBreak = "break-all";
+		pathRow.textContent = (client.projectScoped ? "工程配置: " : "储存路径: ") + (client.path || "未知");
+		badge.style.marginTop = "5px";
+		badge.style.fontWeight = "bold";
 		if (client.isError) {
-			statusHtml += `<div style="color:#f44336; margin-top:5px; font-weight:bold;">🔴 配置文件损坏</div>`;
+			badge.style.color = "#f44336";
+			badge.textContent = "🔴 配置需要检查" + (client.error ? " · " + client.error : "");
 		} else if (!client.isInstalled) {
-			statusHtml += `<div style="color:#f44336; margin-top:5px; font-weight:bold;">🔴 未安装此客户端或找不到配置文件</div>`;
+			badge.style.color = "#f44336";
+			badge.textContent = "🔴 未找到客户端配置目录";
 		} else if (client.isConfigured) {
-			statusHtml += `<div style="color:#4caf50; margin-top:5px; font-weight:bold;">🟢 当前已连通 (MCP已配置)</div>`;
+			badge.style.color = "#4caf50";
+			badge.textContent = client.projectScoped ? "🟢 当前工程已配置 MCP" : "🟢 已配置本工程的 MCP 服务";
 		} else {
-			statusHtml += `<div style="color:#ff9800; margin-top:5px; font-weight:bold;">🟡 发现配置目录，但尚未设置 MCP 服务</div>`;
+			badge.style.color = "#ff9800";
+			badge.textContent = "🟡 尚未配置本工程的 MCP 服务";
 		}
-		els.mcpConfigStatus.innerHTML = statusHtml;
+		els.mcpConfigStatus.textContent = "";
+		els.mcpConfigStatus.appendChild(pathRow);
+		els.mcpConfigStatus.appendChild(badge);
 	},
 
 	injectMcpConfig(clientId, els) {

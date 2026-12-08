@@ -32,18 +32,19 @@ test('端口重试可取消，旧代 error/listen 回调不能停止或复活新
   assert.equal(servers[2].closeCount, 0); assert.equal(H.config.active, true);
 });
 
-test('插件 unload 取消自动启动，监听成功持久化真实 fallback 端口', () => {
+test('插件 unload 取消自动启动，监听成功持久化真实 fallback 端口', async () => {
   const clock = fakeClock(), saved = [], calls = []; let listening;
   const ipcMain = new EventEmitter();
-  const main = loadSource('main.ts', { ...clock, Editor: { Profile: { load: () => ({ get: key => key === 'auto-start' ? true : 3456, set: (key, value) => saved.push([key, value]), save() {} }) } } }, {
-    './core/HttpServer': { HttpServer: { config: {}, start(port, handler, cb) { calls.push(port); listening = cb; }, stop() {} } },
+  const main = loadSource('main.ts', { ...clock, Editor: { Project: { path: '/fixture' }, Profile: { load: () => ({ get: key => key === 'auto-start' ? true : 3456, set: (key, value) => saved.push([key, value]), save() {} }) } } }, {
+    './core/ProjectEditorLock': { claimProjectEditor: async () => {} },
+    './core/HttpServer': { HttpServer: { config: {}, validateHost: value => value, start(port, handler, cb) { calls.push(port); listening = cb; }, stop() {} } },
     electron: { ipcMain },
     './core/Logger': { Logger: { ...quiet, flush: async () => {} } }, './core/McpRouter': { McpRouter: { handleRequest() {} } }, './IpcManager': {},
   });
-  main.load(); assert.equal(ipcMain.listenerCount('asset-db:asset-changed'), 1);
+  await main.load(); assert.equal(ipcMain.listenerCount('asset-db:asset-changed'), 1);
   main.unload(); assert.equal(ipcMain.listenerCount('asset-db:asset-changed'), 0);
   clock.tick(1000); assert.equal(calls.length, 0);
-  main.startServer(3456); listening(3457); assert.deepEqual(saved, [['last-port', 3457]]);
+  await main.startServer(3456); listening(3457); assert.deepEqual(saved, [['last-port', 3457]]);
 });
 
 test('资源创建拒绝非法路径且无目录死循环，超时保留锁与临时源直到真实回执', () => {
@@ -97,8 +98,13 @@ test('配置备份失败不改原文件，新备份不覆盖历史副本', t => 
   fixture.targetPaths.splice(0, fixture.targetPaths.length, { name: 'fixture', file });
   assert.match(fixture.injectMcpConfig(0), /备份失败/); assert.equal(fs.readFileSync(file, 'utf8'), '{"custom":true}');
   const good = loadSource('McpConfigurator.ts', { process }); good.targetPaths.splice(0, good.targetPaths.length, { name: 'fixture', file });
-  good.injectMcpConfig(0); good.injectMcpConfig(0);
-  assert.equal(fs.readdirSync(root).filter(name => name.endsWith('.bak')).length, 2); assert.equal(JSON.parse(fs.readFileSync(file)).custom, true);
+  good.injectMcpConfig(0);
+  assert.match(good.injectMcpConfig(0), /当前配置已包含/);
+  assert.equal(fs.readdirSync(root).filter(name => name.endsWith('.bak')).length, 1);
+  fs.writeFileSync(file, '{"custom":true}');
+  good.injectMcpConfig(0);
+  assert.equal(fs.readdirSync(root).filter(name => name.endsWith('.bak')).length, 2);
+  assert.equal(JSON.parse(fs.readFileSync(file)).custom, true);
 });
 
 test('构建失败在 staging 内收敛，现有 dist 与清单保持原字节', async () => {

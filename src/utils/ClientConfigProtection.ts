@@ -41,8 +41,12 @@ export function updateTomlClient(source: string, name: string, desired: any) {
         return { start: header.index, end: headers[index + 1]?.index ?? source.length, text: source.slice(header.index, headers[index + 1]?.index ?? source.length) };
     };
     const sectionName = "mcp_servers." + name, section = find(sectionName), envSection = find(sectionName + ".env");
+    const keyPattern = (key: string) => {
+        const literal = key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        return '(?:' + literal + '|"' + literal + '"|\'' + literal + '\')';
+    };
     const line = (block, key) => {
-        const matches = [...(block || "").matchAll(new RegExp("^[ \\t]*" + key + "[ \\t]*=[ \\t]*(.*)$", "gm"))];
+        const matches = [...(block || "").matchAll(new RegExp("^[ \\t]*" + keyPattern(key) + "[ \\t]*=[ \\t]*(.*)$", "gm"))];
         if (matches.length > 1) throw new Error("重复的 TOML 配置键，保留原配置");
         const value = matches[0]?.[1].trim();
         if (value === undefined) return undefined;
@@ -58,7 +62,8 @@ export function updateTomlClient(source: string, name: string, desired: any) {
             + "args = " + JSON.stringify(desired.args) + newline
             + (envLines.length ? newline + "[" + sectionName + ".env]" + newline + envLines.join(newline) + newline : "");
     }
-    if (/^\s*(url|env)\s*=/m.test(section.text)) throw new Error("已有 MCP 表包含 URL 或内联 env，保留原配置");
+    const customTarget = new RegExp("^[ \\t]*(?:" + keyPattern("url") + "|" + keyPattern("env") + ")[ \\t]*[.=]", "m");
+    if (customTarget.test(section.text)) throw new Error("已有 MCP 表包含 URL 或内联 env，保留原配置");
     const env: any = {};
     for (const key of Object.keys(desired.env || {})) { const value = line(envSection?.text, key); if (value !== undefined) env[key] = value; }
     mergeOwnedEntry({ command: line(section.text, "command"), args: line(section.text, "args"),

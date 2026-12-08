@@ -39,6 +39,7 @@ const fs = __importStar(require("fs"));
 const crypto = __importStar(require("crypto"));
 const AssetUrl_1 = require("../utils/AssetUrl");
 const AssetPatcher_1 = require("../utils/AssetPatcher");
+const AssetRefresh_1 = require("./AssetRefresh");
 /** 保留编辑器原有写入路径，只在完成回执/读回后交还执行权。 */
 class EditorWriteTools {
     /** 单文件与批量入口共用监听屏障，避免后台快照重复提交已经删除的资源。 */
@@ -96,7 +97,7 @@ class EditorWriteTools {
             });
         }, callback);
     }
-    /** 移动与删除共用屏障：watch-off 的完成状态才证明旧快照已提交并清除。 */
+    /** watch-off 的完成状态才证明旧快照已提交并清除。 */
     static withAssetWatchPaused(label, operation, callback) {
         const db = Editor.assetdb;
         let restoreWatch;
@@ -418,6 +419,11 @@ class EditorWriteTools {
                 finish(e);
             }
         });
+    }
+    static refreshAsset(url, callback) {
+        EditorWriteTools.withAssetWatchPaused("资源刷新", (done, timedOut) => {
+            (0, AssetRefresh_1.refreshAsset)(Editor.assetdb, url, timedOut).then(() => done(null, `编辑器已刷新: ${url}`), error => done(error));
+        }, callback);
     }
     static refreshAfterWrite(url, callback) {
         const complete = CommandQueue_1.CommandQueue.trackEditorOperation();

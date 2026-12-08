@@ -130,6 +130,13 @@ function projectConnection() {
         entry: { command: bridgeCommand, args: bridgeArgs, env: { MCP_BRIDGE_PROJECT_PATH: root.replace(/\\/g, '/'), MCP_BRIDGE_HOST: host } } };
 }
 exports.targetPaths.push({ name: 'DeepSeek Harness (DSH)', file: path.join(projectConnection().root, '.dsh', 'mcp-bridge.patch.json'), format: 'dsh' });
+function resolveClientTarget(target, id) {
+    const projectScoped = target.name === "Codex";
+    const file = projectScoped ? path.join(projectConnection().root, ".codex", "config.toml") : target.file;
+    // 用户级目录只用于识别 Codex 安装状态，检测和写入均使用当前工程的配置。
+    const isInstalled = !!file && (fs.existsSync(path.dirname(file)) || projectScoped && fs.existsSync(path.dirname(target.file)));
+    return { ...target, id, file, isInstalled, projectScoped };
+}
 function updatedClient(target, original) {
     const info = projectConnection();
     if (target.format === 'dsh')
@@ -143,8 +150,8 @@ function updatedClient(target, original) {
  * @returns 客户端配置检测结果列表
  */
 function scanMcpClients() {
-    return exports.targetPaths.map((target, id) => {
-        const isInstalled = !!target.file && fs.existsSync(path.dirname(target.file));
+    return exports.targetPaths.map((entry, id) => {
+        const target = resolveClientTarget(entry, id);
         let isConfigured = false, isError = false, error = '';
         if (target.file && fs.existsSync(target.file)) {
             try {
@@ -156,7 +163,8 @@ function scanMcpClients() {
                 error = failure.message;
             }
         }
-        return { id, name: target.name, path: target.file, isInstalled, isConfigured, isError, error };
+        return { id: target.id, name: target.name, path: target.file, projectScoped: target.projectScoped,
+            isInstalled: target.isInstalled, isConfigured, isError, error };
     });
 }
 /**
@@ -175,17 +183,22 @@ function getPayload() {
  */
 function injectMcpConfig(clientId) {
     let log = '', successCount = 0;
-    const targets = exports.targetPaths.map((target, id) => ({ ...target, id })).filter(target => clientId === undefined || clientId < 0 || target.id === clientId);
+    const targets = exports.targetPaths.map(resolveClientTarget).filter(target => clientId === undefined || clientId < 0 || target.id === clientId);
     for (const target of targets) {
         if (!target.file)
             continue;
         try {
             const existed = fs.existsSync(target.file), original = existed ? fs.readFileSync(target.file) : undefined;
+            const source = original === null || original === void 0 ? void 0 : original.toString('utf8');
+            const updated = updatedClient(target, source);
+            if (updated === source) {
+                log += '✅ [' + target.name + '] 当前配置已包含本工程的 MCP 服务。\n';
+                continue;
+            }
             if (existed && !backupConfigFile(target.file, target.name)) {
                 log += '备份失败，未修改 ' + target.name + '\n';
                 continue;
             }
-            const updated = updatedClient(target, original === null || original === void 0 ? void 0 : original.toString('utf8'));
             fs.mkdirSync(path.dirname(target.file), { recursive: true });
             (0, AtomicFile_1.atomicWrite)(target.file, updated, original);
             log += '✅ [' + target.name + '] 已写入本项目专属配置，其他项目条目保持原样。\n';

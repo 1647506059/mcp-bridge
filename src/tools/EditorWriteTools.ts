@@ -3,6 +3,7 @@ import * as fs from "fs";
 import * as crypto from "crypto";
 import { isAssetRoot, validateAssetUrl } from "../utils/AssetUrl";
 import { AssetPatcher } from "../utils/AssetPatcher";
+import { refreshAsset } from "./AssetRefresh";
 
 declare const Editor: any;
 
@@ -50,7 +51,7 @@ export class EditorWriteTools {
         }, callback);
     }
 
-    /** 移动与删除共用屏障：watch-off 的完成状态才证明旧快照已提交并清除。 */
+    /** watch-off 的完成状态才证明旧快照已提交并清除。 */
     private static withAssetWatchPaused(label: string, operation: Function, callback: Function) {
         const db = Editor.assetdb;
         let restoreWatch: boolean;
@@ -247,6 +248,15 @@ export class EditorWriteTools {
                 poll();
             } catch (e) { finish(e); }
         });
+    }
+
+    static refreshAsset(url: string, callback: Function) {
+        EditorWriteTools.withAssetWatchPaused("资源刷新", (done, timedOut) => {
+            refreshAsset(Editor.assetdb, url, timedOut).then(
+                () => done(null, `编辑器已刷新: ${url}`),
+                error => done(error),
+            );
+        }, callback);
     }
 
     static refreshAfterWrite(url: string, callback: Function) {

@@ -23,7 +23,7 @@ node scripts/release-sync.js apply sync-plan.json
 
 此插件适用于 Cocos Creator 2.4.x 版本。由于使用了特定的编辑器 API，可能不兼容较新或较老的版本。
 
-当前版本 **1.7.4**。保留独立工具、分类开放范围和 editor / scene 通用 JavaScript 执行。
+当前版本 **1.7.5**。保留独立工具、分类开放范围和 editor / scene 通用 JavaScript 执行。
 使用方式、工具映射与执行边界见 [工具能力对齐说明](docs/MCP_ALIGNMENT.md)，原有适配见 [移植说明](docs/FUNPLAY_PORT.md)。
 
 ### 工具开放范围与脚本执行
@@ -145,10 +145,18 @@ npm run build
 
 - **端口**: 可以自定义 HTTP 服务监听的端口，默认为 8200
 - **自动启动**: 可以设置编辑器启动时自动开启服务
-- **多实例支持**: 如果默认端口 (8200) 被占用或处于系统排除范围，插件会自动尝试端口+1 (如 8201)，直到找到可用端口。
+- **不同工程并行**：默认端口 8200 被占用时，桥接器会尝试下一个端口。在 Windows 上，同一工程只允许一个 Creator 进程启动 MCP 服务。
 - **端口绑定**: 服务绑定在 `127.0.0.1`（本机回环），避免与 Hyper-V/WSL 端口保留机制冲突。
 - **项目激活**: 未通过 `set_active_instance` 激活项目前，仅开放 `get_active_instances` 和 `set_active_instance` 两个基础工具，防止未授权访问。
 - **配置隔离**: 插件配置（是否自动启动、上次使用的端口）现已存储在项目目录 (`settings/mcp-bridge.json`) 中，不同项目的配置互不干扰。
+
+在 Windows 的工程根目录运行以下命令，传入本机的 Creator 路径。也可以通过环境变量 COCOS_CREATOR_EXE 指定可执行文件。工程已打开时，启动器会提示现有进程的 PID。
+
+```powershell
+node packages/mcp-bridge/scripts/open-cocos-creator.cjs 'C:\CocosDashboard\resources\editors\Creator\2.4.15\CocosCreator.exe'
+```
+
+若从 Dashboard 打开了同一工程的多个窗口，请关闭重复窗口，释放共享资源缓存。桥接器在 Creator 启动后加载，重复窗口的第二个 MCP 服务会停在启动检查。
 
 ## 连接 AI 编辑器
 

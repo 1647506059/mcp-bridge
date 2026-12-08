@@ -864,17 +864,27 @@ Editor.Panel.extend({
     const clientId = parseInt(els.mcpClientSelect.value);
     const client = this.mcpClientsData.find((c) => c.id === clientId);
     if (!client) return;
-    let statusHtml = `<div style="word-break: break-all;">\u50A8\u5B58\u8DEF\u5F84: <span style="color:#aaa">${client.path || "\u672A\u77E5"}</span></div>`;
+    const pathRow = document.createElement("div"), badge = document.createElement("div");
+    pathRow.style.wordBreak = "break-all";
+    pathRow.textContent = (client.projectScoped ? "\u5DE5\u7A0B\u914D\u7F6E: " : "\u50A8\u5B58\u8DEF\u5F84: ") + (client.path || "\u672A\u77E5");
+    badge.style.marginTop = "5px";
+    badge.style.fontWeight = "bold";
     if (client.isError) {
-      statusHtml += `<div style="color:#f44336; margin-top:5px; font-weight:bold;">\u{1F534} \u914D\u7F6E\u6587\u4EF6\u635F\u574F</div>`;
+      badge.style.color = "#f44336";
+      badge.textContent = "\u{1F534} \u914D\u7F6E\u9700\u8981\u68C0\u67E5" + (client.error ? " \xB7 " + client.error : "");
     } else if (!client.isInstalled) {
-      statusHtml += `<div style="color:#f44336; margin-top:5px; font-weight:bold;">\u{1F534} \u672A\u5B89\u88C5\u6B64\u5BA2\u6237\u7AEF\u6216\u627E\u4E0D\u5230\u914D\u7F6E\u6587\u4EF6</div>`;
+      badge.style.color = "#f44336";
+      badge.textContent = "\u{1F534} \u672A\u627E\u5230\u5BA2\u6237\u7AEF\u914D\u7F6E\u76EE\u5F55";
     } else if (client.isConfigured) {
-      statusHtml += `<div style="color:#4caf50; margin-top:5px; font-weight:bold;">\u{1F7E2} \u5F53\u524D\u5DF2\u8FDE\u901A (MCP\u5DF2\u914D\u7F6E)</div>`;
+      badge.style.color = "#4caf50";
+      badge.textContent = client.projectScoped ? "\u{1F7E2} \u5F53\u524D\u5DE5\u7A0B\u5DF2\u914D\u7F6E MCP" : "\u{1F7E2} \u5DF2\u914D\u7F6E\u672C\u5DE5\u7A0B\u7684 MCP \u670D\u52A1";
     } else {
-      statusHtml += `<div style="color:#ff9800; margin-top:5px; font-weight:bold;">\u{1F7E1} \u53D1\u73B0\u914D\u7F6E\u76EE\u5F55\uFF0C\u4F46\u5C1A\u672A\u8BBE\u7F6E MCP \u670D\u52A1</div>`;
+      badge.style.color = "#ff9800";
+      badge.textContent = "\u{1F7E1} \u5C1A\u672A\u914D\u7F6E\u672C\u5DE5\u7A0B\u7684 MCP \u670D\u52A1";
     }
-    els.mcpConfigStatus.innerHTML = statusHtml;
+    els.mcpConfigStatus.textContent = "";
+    els.mcpConfigStatus.appendChild(pathRow);
+    els.mcpConfigStatus.appendChild(badge);
   },
   injectMcpConfig(clientId, els) {
     els.mcpConfigStatus.innerHTML += "<br><span style='color:#1976d2'>\u6B63\u5728\u6CE8\u5165\u914D\u7F6E...</span>";

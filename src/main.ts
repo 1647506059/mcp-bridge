@@ -12,10 +12,16 @@ import { CallActivity } from './core/CallActivity';
 import { getToolsList } from './tools/ToolRegistry';
 import { readToolPresets, saveToolPresets } from './tools/ToolPresetStore';
 import { openPanelMenu } from './panel/MenuActions';
+import { claimProjectEditor } from './core/ProjectEditorLock';
 declare const Editor: any;
 let autoStartTimer: any;
-let loaded = false;
+let loadGeneration = 0;
 let stopObservingVisualChanges: () => void;
+
+function reportStartError(error: Error) {
+    HttpServer.config.startError = error.message;
+    Editor.warn(`[mcp-bridge] ${error.message}`);
+}
 
 export = {
     'scene-script': 'scene-script.js',
@@ -57,10 +63,14 @@ export = {
 		// 'project' 表示存储在项目本地（settings/mcp-bridge.json），实现配置隔离
 		return loadProjectProfile();
 	},
-    load() {
-        loaded = true; clearTimeout(autoStartTimer);
+    async load() {
+        const generation = ++loadGeneration;
+        clearTimeout(autoStartTimer);
         stopObservingVisualChanges?.();
         stopObservingVisualChanges = EditorScreenshot.observeChanges(require("electron").ipcMain);
+        try { await claimProjectEditor(Editor.Project.path); }
+        catch (error) { if (generation === loadGeneration) reportStartError(error); return; }
+        if (generation !== loadGeneration) return;
         Logger.info('MCP Bridge Plugin Loaded');
         try {
             const os = require("os");
@@ -77,7 +87,7 @@ export = {
         if (autoStart) {
             Logger.info('Auto-start is enabled. Initializing server...');
             autoStartTimer = setTimeout(() => {
-                if (!loaded) return;
+                if (generation !== loadGeneration) return;
                 this.startServer(HttpServer.config.port);
             }, 1000);
         }
@@ -85,15 +95,24 @@ export = {
     unload() {
         stopObservingVisualChanges?.();
         EditorInput.shutdown();
-        loaded = false; clearTimeout(autoStartTimer);
+        loadGeneration++;
+        clearTimeout(autoStartTimer);
         this.stopServer();
         return Logger.flush();
     },
-    startServer(port: number) {
-        EditorInput.shutdown();
-        HttpServer.start(port, McpRouter.handleRequest, actualPort => {
-            const profile = this.getProfile(); profile.set("last-port", actualPort); profile.save();
-        });
+    async startServer(port?: number) {
+        const generation = loadGeneration;
+        try {
+            await claimProjectEditor(Editor.Project.path);
+            if (generation !== loadGeneration) return false;
+            const profile = this.getProfile();
+            const host = HttpServer.validateHost(profile.get("host") || "127.0.0.1");
+            EditorInput.shutdown();
+            HttpServer.start(port ?? (profile.get("last-port") || 8200), McpRouter.handleRequest, actualPort => {
+                profile.set("last-port", actualPort); profile.save();
+            }, host);
+            return true;
+        } catch (error) { if (generation === loadGeneration) reportStartError(error); return false; }
     },
     stopServer() {
         EditorInput.shutdown();
@@ -103,8 +122,11 @@ export = {
         "menu-action"(event, name) {
             this.openMenuAction(event, name);
         },
-        "apply-host"(event, value) {
+        async "apply-host"(event, value) {
             try {
+                const generation = loadGeneration;
+                await claimProjectEditor(Editor.Project.path);
+                if (generation !== loadGeneration) return event.reply("MCP 桥接器已重载，请重试。");
                 const host = HttpServer.validateHost(value), profile = this.getProfile();
                 const restart = HttpServer.config.active || !!profile.get("auto-start");
                 profile.set("host", host); profile.save();
@@ -125,9 +147,9 @@ export = {
             try { event.reply(null, saveToolPresets(Editor.Project.path, state, getToolsList())); }
             catch (err) { event.reply(String(err.message || err)); }
         },
-        "restart-server"(event) {
-            this.startServer(HttpServer.config.port);
-            if (event.reply) event.reply(null);
+        async "restart-server"(event) {
+            const started = await this.startServer();
+            if (event.reply) event.reply(started ? null : HttpServer.config.startError || "MCP 桥接器已重载，请重试。");
         },
 		"scan-ipc-messages"(event) {
 			try {

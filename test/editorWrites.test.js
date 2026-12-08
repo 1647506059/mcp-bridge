@@ -1,6 +1,95 @@
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
 const { test } = require('node:test');
 const { loadSource, fakeClock } = require('./sourceHarness');
+
+function atlasHarness(t) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'mcp-refresh-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const assets = 'db://assets', calls = [], urls = new Set();
+  const file = url => path.join(root, url.slice(assets.length));
+  const put = (url, text) => {
+    fs.mkdirSync(path.dirname(file(url)), { recursive: true });
+    fs.writeFileSync(file(url), text);
+  };
+  const makeAtlas = (url, texture) => put(url, `<plist><dict><key>frames</key><dict><key>metadata</key><dict/></dict><key>metadata</key><dict>
+      <key>extra</key><dict><key>realTextureFileName</key><string>nested.png</string></dict>
+      <key>textureFileName</key><string>unused.png</string><key>realTextureFileName</key><string>${texture}</string>
+      </dict></dict></plist>`);
+  const options = { watch: 'watch-on', entryError: null, badBinding: false };
+  const png = url => url.slice(0, url.lastIndexOf('/')) + '/art&balls.png';
+  const uuid = url => urls.has(url) ? url : undefined;
+  function add(url) {
+    urls.add(url);
+    if (fs.statSync(file(url)).isDirectory()) {
+      for (const name of fs.readdirSync(file(url)).sort()) add(`${url}/${name}`);
+    } else if (path.basename(url) === 'balls.plist') {
+      put(url + '.meta', JSON.stringify({ uuid: url, rawTextureUuid: options.badBinding ? 'wrong' : uuid(png(url)) }));
+    }
+  }
+  const assetdb = {
+    urlToFspath: file, urlToUuid: uuid, uuidToUrl: uuid,
+    fspathToUuid: f => uuid(`${assets}/${path.relative(root, f).split(path.sep).join('/')}`),
+    refresh(url, callback) {
+      assert.equal(options.watch, 'watch-off');
+      calls.push(url);
+      if (options.entryError) return callback(null, [{ url, error: options.entryError }]);
+      add(url);
+      callback(null, []);
+    },
+    getWatchState: () => options.watch,
+    watchOFF: () => { options.watch = 'watch-off'; },
+    watchON: () => { options.watch = 'watch-on'; },
+  };
+  const { EditorWriteTools } = loadSource('tools/EditorWriteTools.ts', { Editor: { assetdb } });
+  const refresh = url => new Promise((resolve, reject) => EditorWriteTools.refreshAsset(url, (err, value) => err ? reject(err) : resolve(value)));
+  return { calls, put, makeAtlas, options, refresh, urls, png, file };
+}
+
+test('新目录下刷新图集会让 Creator 从首个未注册父目录发布整棵资源树', async t => {
+  const h = atlasHarness(t);
+  const base = 'db://assets/Existing', nested = base + '/Art/Nested';
+  const atlas = nested + '/balls.plist';
+  h.urls.add(base);
+  h.put(h.png(atlas), 'texture');
+  h.makeAtlas(atlas, 'art&amp;balls.png');
+  await h.refresh(atlas);
+  assert.deepEqual(h.calls, [base + '/Art']);
+  assert.ok(h.urls.has(nested));
+  assert.equal(h.options.watch, 'watch-on');
+});
+
+test('已注册目录中先刷新配套纹理再刷新图集，并拒绝错误的导入回执', async t => {
+  const h = atlasHarness(t);
+  const atlas = 'db://assets/balls.plist', texture = h.png(atlas);
+  h.put(texture, 'texture');
+  h.makeAtlas(atlas, 'art&amp;balls.png');
+  await h.refresh(atlas);
+  assert.deepEqual(h.calls, [texture, atlas]);
+  h.options.badBinding = true;
+  await assert.rejects(h.refresh(atlas), /图集纹理绑定未同步/);
+  h.options.entryError = 'native import failed';
+  await assert.rejects(h.refresh(atlas), /native import failed/);
+  assert.equal(h.options.watch, 'watch-on');
+});
+
+test('刷新粒子 plist 保持单文件导入，缺少纹理或有孤立 UUID 时阻止不完整导入', async t => {
+  const h = atlasHarness(t);
+  const atlas = 'db://assets/Imported/balls.plist', particle = 'db://assets/particles.plist';
+  h.put(particle, '<plist><dict><key>particleLifespan</key><real>1</real></dict></plist>');
+  await h.refresh(particle);
+  fs.unlinkSync(h.file(particle));
+  await assert.rejects(h.refresh(particle), /找不到要刷新的资源/);
+  h.makeAtlas(atlas, 'art&amp;balls.png');
+  await assert.rejects(h.refresh(atlas), /找不到要刷新的资源/);
+  h.put(h.png(atlas), 'texture');
+  h.urls.add(h.png(atlas));
+  await assert.rejects(h.refresh(atlas), /已注册资源/);
+  await assert.rejects(h.refresh(atlas + '.meta'), /具体资源文件/);
+  assert.deepEqual(h.calls, [particle]);
+});
 
 test('独立重命名也等待存在确认与名称读回，保留Undo消息并传播失败', () => {
   let readReply, pending = 0, blocked = ''; const sent = [], replies = [], clock = fakeClock();
