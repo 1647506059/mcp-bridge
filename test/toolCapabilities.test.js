@@ -68,6 +68,14 @@ test('文件工具拒绝跨工程路径和序列化资源文本写入，替换�
   const { executeProjectFile } = loadSource('tools/ProjectFiles.ts');
   await assert.rejects(executeProjectFile('read_file', { path: '../other.txt' }, root), /工程/);
   await assert.rejects(executeProjectFile('write_file', { path: 'assets/a.prefab', content: '[]' }, root), /专用/);
+  for (const dir of ['library/imports', 'temp/quick-scripts']) {
+    const asset = dir + '/probe.js';
+    fs.mkdirSync(path.join(root, dir), { recursive: true });
+    fs.writeFileSync(path.join(root, asset), 'old');
+    await assert.rejects(executeProjectFile('write_file', { path: asset, content: 'new', overwrite: true }, root), /只允许读取/);
+    await assert.rejects(executeProjectFile('replace_in_file', { path: asset, search: 'old', replacement: 'new' }, root), /只允许读取/);
+    assert.equal((await executeProjectFile('read_file', { path: asset }, root)).content, 'old');
+  }
   await executeProjectFile('write_file', { path: 'docs/a.txt', content: '旧文字\n旧文字' }, root);
   await assert.rejects(executeProjectFile('replace_in_file', { path: 'docs/a.txt', search: '旧', replacement: '新', expectedCount: 1 }, root), /次数/);
   assert.equal(fs.readFileSync(path.join(root, 'docs/a.txt'), 'utf8'), '旧文字\n旧文字');

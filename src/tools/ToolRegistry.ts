@@ -219,7 +219,7 @@ export const getToolsList = (): any[] => {
 		},
 		{
 			name: "manage_script",
-			description: `${globalPrecautions} 管理脚本文件。注意：创建或修改脚本需时间编译。创建后必须调用 refresh_editor (务必指定 path) 生成 meta 文件，否则无法作为组件添加。`,
+		description: `${globalPrecautions} 管理脚本文件。创建、写入和保存已提交 AssetDB 导入，请等待 Creator 编译完成再使用脚本。只有确认改动未被导入时才单独刷新。`,
 			inputSchema: {
 				type: "object",
 				properties: {
@@ -330,7 +330,7 @@ export const getToolsList = (): any[] => {
 					properties: {
 						type: "object",
 						description:
-							"操作属性。set_selection 需提供 properties.ids（节点/资源 UUID 数组，也接受 properties.uuid 单个值）；未真正选中会直接报错。refresh_editor 需提供 properties.path，且仅接受单文件路径（带后缀名如 'db://assets/scripts/MyScript.ts'）。目录路径和 db://assets 全局路径已被代码层拒绝，传入将直接报错。这是因为目录级刷新会阻塞编辑器主线程数分钟并触发编译级联卡死。修改多个文件后请逐个刷新。",
+							"操作属性。set_selection 需提供 properties.ids（节点/资源 UUID 数组，也接受 properties.uuid 单个值）；未真正选中会直接报错。refresh_editor 仅在需要重新导入时调用，properties.path 仅接受带后缀的单文件路径。manage_script 和 apply_text_edits 已提交的导入无需追加刷新。",
 					},
 				},
 				required: ["action"],

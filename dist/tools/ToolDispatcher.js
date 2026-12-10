@@ -693,22 +693,11 @@ export default class NewScript extends cc.Component {
                 break;
             case "save": // 兼容 AI 幻觉
             case "write":
-                // 使用 fs 写入 + refresh，确保覆盖成功
                 const writeFsPath = Editor.assetdb.urlToFspath(scriptPath);
                 if (!writeFsPath) {
                     return callback(`路径无效: ${scriptPath}`);
                 }
-                try {
-                    (0, AtomicFile_1.atomicWrite)(writeFsPath, content);
-                    Editor.assetdb.refresh(scriptPath, (err) => {
-                        if (err)
-                            return callback(`脚本已写入，但刷新失败: ${err.message || err}`);
-                        callback(null, `脚本已更新: ${scriptPath}`);
-                    });
-                }
-                catch (e) {
-                    callback(`写入脚本失败: ${e.message}`);
-                }
+                EditorWriteTools_1.EditorWriteTools.writeAndRefreshAsset(scriptPath, () => (0, AtomicFile_1.atomicWrite)(writeFsPath, content), `脚本已更新: ${scriptPath}`, callback);
                 break;
             default:
                 callback(`未知的脚本操作类型: ${action}`);
@@ -1430,14 +1419,7 @@ CCProgram fs %{
                     throw new Error("文件 SHA-256 已变化，请重新读取文件后再编辑；未写入任何内容");
             }
             const updatedContent = (0, TextEdits_1.applyValidatedEdits)(typeof original === "string" ? original : original.toString("utf8"), edits);
-            // 4. 写入
-            (0, AtomicFile_1.atomicWrite)(fspath, updatedContent, original);
-            // 5. 通知编辑器资源变化 (重要)
-            Editor.assetdb.refresh(filePath, (err) => {
-                if (err)
-                    return callback(`文本已写入，但刷新失败: ${err.message || err}`);
-                callback(null, `文本编辑已应用: ${filePath}`);
-            });
+            EditorWriteTools_1.EditorWriteTools.writeAndRefreshAsset(filePath, () => (0, AtomicFile_1.atomicWrite)(fspath, updatedContent, original), `文本编辑已应用: ${filePath}`, callback);
         }
         catch (err) {
             callback(`操作失败: ${err.message}`);

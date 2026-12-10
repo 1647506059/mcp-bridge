@@ -5,6 +5,7 @@ import * as os from "os";
 import * as pathMod from "path";
 import * as crypto from "crypto";
 import { Logger } from "../core/Logger";
+import { assetImportError } from "./AssetImportResult";
 
 export class AssetPatcher {
 	/** 内存修复与文件入口共用；已有 fileId 不重新生成。 */
@@ -137,7 +138,8 @@ export class AssetPatcher {
 
 		try { Editor.assetdb.import([topImportTarget], currentUrl, (impErr: any, results: any) => {
 			if (imported || finished) return; imported = true;
-            if (impErr) return doneCreate(`原生导入操作失败: ${impErr.message || impErr}`);
+            const failure = assetImportError(path, impErr, results);
+            if (failure) return doneCreate(`原生导入失败，请先核对目标资源再决定是否恢复: ${failure.message}`);
 
 			if (postCreateModifier) {
 				try { postCreateModifier(doneCreate); } catch (err) { doneCreate(err); }

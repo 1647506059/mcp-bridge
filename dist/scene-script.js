@@ -22,7 +22,7 @@ var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__ge
 ));
 
 // <define:__MCP_BRIDGE_BUILD__>
-var define_MCP_BRIDGE_BUILD_default = { version: "1.7.5", buildId: "0581bcc559d224395d6219281cbad5cac12c8a2cc457c06bee6a235c20bda18c", builtAt: "2026-12-08T08:06:44.980Z" };
+var define_MCP_BRIDGE_BUILD_default = { version: "1.7.6", buildId: "58aaf7cacefa9834c3f87240b6bfbb2b152d30c0b7715409084b8cd497922cd2", builtAt: "2026-12-10T09:26:38.725Z" };
 
 // src/tools/SceneQuery.ts
 var import_crypto = require("crypto");
@@ -1107,7 +1107,7 @@ var getToolsList = () => {
     },
     {
       name: "manage_script",
-      description: `${globalPrecautions} \u7BA1\u7406\u811A\u672C\u6587\u4EF6\u3002\u6CE8\u610F\uFF1A\u521B\u5EFA\u6216\u4FEE\u6539\u811A\u672C\u9700\u65F6\u95F4\u7F16\u8BD1\u3002\u521B\u5EFA\u540E\u5FC5\u987B\u8C03\u7528 refresh_editor (\u52A1\u5FC5\u6307\u5B9A path) \u751F\u6210 meta \u6587\u4EF6\uFF0C\u5426\u5219\u65E0\u6CD5\u4F5C\u4E3A\u7EC4\u4EF6\u6DFB\u52A0\u3002`,
+      description: `${globalPrecautions} \u7BA1\u7406\u811A\u672C\u6587\u4EF6\u3002\u521B\u5EFA\u3001\u5199\u5165\u548C\u4FDD\u5B58\u5DF2\u63D0\u4EA4 AssetDB \u5BFC\u5165\uFF0C\u8BF7\u7B49\u5F85 Creator \u7F16\u8BD1\u5B8C\u6210\u518D\u4F7F\u7528\u811A\u672C\u3002\u53EA\u6709\u786E\u8BA4\u6539\u52A8\u672A\u88AB\u5BFC\u5165\u65F6\u624D\u5355\u72EC\u5237\u65B0\u3002`,
       inputSchema: {
         type: "object",
         properties: {
@@ -1218,7 +1218,7 @@ var getToolsList = () => {
           },
           properties: {
             type: "object",
-            description: "\u64CD\u4F5C\u5C5E\u6027\u3002set_selection \u9700\u63D0\u4F9B properties.ids\uFF08\u8282\u70B9/\u8D44\u6E90 UUID \u6570\u7EC4\uFF0C\u4E5F\u63A5\u53D7 properties.uuid \u5355\u4E2A\u503C\uFF09\uFF1B\u672A\u771F\u6B63\u9009\u4E2D\u4F1A\u76F4\u63A5\u62A5\u9519\u3002refresh_editor \u9700\u63D0\u4F9B properties.path\uFF0C\u4E14\u4EC5\u63A5\u53D7\u5355\u6587\u4EF6\u8DEF\u5F84\uFF08\u5E26\u540E\u7F00\u540D\u5982 'db://assets/scripts/MyScript.ts'\uFF09\u3002\u76EE\u5F55\u8DEF\u5F84\u548C db://assets \u5168\u5C40\u8DEF\u5F84\u5DF2\u88AB\u4EE3\u7801\u5C42\u62D2\u7EDD\uFF0C\u4F20\u5165\u5C06\u76F4\u63A5\u62A5\u9519\u3002\u8FD9\u662F\u56E0\u4E3A\u76EE\u5F55\u7EA7\u5237\u65B0\u4F1A\u963B\u585E\u7F16\u8F91\u5668\u4E3B\u7EBF\u7A0B\u6570\u5206\u949F\u5E76\u89E6\u53D1\u7F16\u8BD1\u7EA7\u8054\u5361\u6B7B\u3002\u4FEE\u6539\u591A\u4E2A\u6587\u4EF6\u540E\u8BF7\u9010\u4E2A\u5237\u65B0\u3002"
+            description: "\u64CD\u4F5C\u5C5E\u6027\u3002set_selection \u9700\u63D0\u4F9B properties.ids\uFF08\u8282\u70B9/\u8D44\u6E90 UUID \u6570\u7EC4\uFF0C\u4E5F\u63A5\u53D7 properties.uuid \u5355\u4E2A\u503C\uFF09\uFF1B\u672A\u771F\u6B63\u9009\u4E2D\u4F1A\u76F4\u63A5\u62A5\u9519\u3002refresh_editor \u4EC5\u5728\u9700\u8981\u91CD\u65B0\u5BFC\u5165\u65F6\u8C03\u7528\uFF0Cproperties.path \u4EC5\u63A5\u53D7\u5E26\u540E\u7F00\u7684\u5355\u6587\u4EF6\u8DEF\u5F84\u3002manage_script \u548C apply_text_edits \u5DF2\u63D0\u4EA4\u7684\u5BFC\u5165\u65E0\u9700\u8FFD\u52A0\u5237\u65B0\u3002"
           }
         },
         required: ["action"]

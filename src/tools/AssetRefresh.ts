@@ -1,6 +1,7 @@
 import * as fs from "fs";
 import * as path from "path";
 import { readBounded } from "../utils/AtomicFile";
+import { assetImportError } from "../utils/AssetImportResult";
 import { validateAssetUrl } from "../utils/AssetUrl";
 import { assertInsideDirectory } from "../utils/ProjectPath";
 
@@ -82,10 +83,8 @@ async function atlasTexture(db: any, url: string, file: string): Promise<string 
 
 function nativeRefresh(db: any, url: string): Promise<void> {
     return new Promise((resolve, reject) => db.refresh(url, (error, results) => {
-        if (error) return reject(error);
-        // 原生回调可能成功，真正的导入错误在单条结果里。
-        const failed = Array.isArray(results) && results.find(result => result?.error);
-        if (failed) return reject(new Error(`${failed.url || url}: ${failed.error}`));
+        const failure = assetImportError(url, error, results);
+        if (failure) return reject(failure);
         resolve();
     }));
 }

@@ -37,6 +37,7 @@ exports.refreshAsset = refreshAsset;
 const fs = __importStar(require("fs"));
 const path = __importStar(require("path"));
 const AtomicFile_1 = require("../utils/AtomicFile");
+const AssetImportResult_1 = require("../utils/AssetImportResult");
 const AssetUrl_1 = require("../utils/AssetUrl");
 const ProjectPath_1 = require("../utils/ProjectPath");
 const root = "db://assets";
@@ -127,12 +128,9 @@ async function atlasTexture(db, url, file) {
 }
 function nativeRefresh(db, url) {
     return new Promise((resolve, reject) => db.refresh(url, (error, results) => {
-        if (error)
-            return reject(error);
-        // 原生回调可能成功，真正的导入错误在单条结果里。
-        const failed = Array.isArray(results) && results.find(result => result === null || result === void 0 ? void 0 : result.error);
-        if (failed)
-            return reject(new Error(`${failed.url || url}: ${failed.error}`));
+        const failure = (0, AssetImportResult_1.assetImportError)(url, error, results);
+        if (failure)
+            return reject(failure);
         resolve();
     }));
 }

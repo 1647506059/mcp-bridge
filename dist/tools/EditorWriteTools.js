@@ -39,6 +39,7 @@ const fs = __importStar(require("fs"));
 const crypto = __importStar(require("crypto"));
 const AssetUrl_1 = require("../utils/AssetUrl");
 const AssetPatcher_1 = require("../utils/AssetPatcher");
+const AssetImportResult_1 = require("../utils/AssetImportResult");
 const AssetRefresh_1 = require("./AssetRefresh");
 /** 保留编辑器原有写入路径，只在完成回执/读回后交还执行权。 */
 class EditorWriteTools {
@@ -424,6 +425,28 @@ class EditorWriteTools {
         EditorWriteTools.withAssetWatchPaused("资源刷新", (done, timedOut) => {
             (0, AssetRefresh_1.refreshAsset)(Editor.assetdb, url, timedOut).then(() => done(null, `编辑器已刷新: ${url}`), error => done(error));
         }, callback);
+    }
+    static writeAndRefreshAsset(url, write, message, callback) {
+        let written = false;
+        let imported = null;
+        EditorWriteTools.withAssetWatchPaused("写入并导入资源", done => {
+            write();
+            written = true;
+            Editor.assetdb.refresh(url, (error, results) => {
+                if (imported !== null)
+                    return;
+                const failure = (0, AssetImportResult_1.assetImportError)(url, error, results);
+                imported = !failure;
+                done(failure || null, message);
+            });
+        }, (error, result) => {
+            if (!error)
+                return callback(null, result);
+            const details = written
+                ? `文件已落盘，请核对导入和监听状态后再处理，禁止重放写入: ${error.message || error}`
+                : error;
+            callback(details, { target: url, written, imported, retrySafe: false });
+        });
     }
     static refreshAfterWrite(url, callback) {
         const complete = CommandQueue_1.CommandQueue.trackEditorOperation();

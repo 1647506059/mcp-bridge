@@ -41,6 +41,7 @@ const os = __importStar(require("os"));
 const pathMod = __importStar(require("path"));
 const crypto = __importStar(require("crypto"));
 const Logger_1 = require("../core/Logger");
+const AssetImportResult_1 = require("./AssetImportResult");
 class AssetPatcher {
     /** 内存修复与文件入口共用；已有 fileId 不重新生成。 */
     static fixPrefabRootFileIdData(data) {
@@ -184,8 +185,9 @@ class AssetPatcher {
                 if (imported || finished)
                     return;
                 imported = true;
-                if (impErr)
-                    return doneCreate(`原生导入操作失败: ${impErr.message || impErr}`);
+                const failure = (0, AssetImportResult_1.assetImportError)(path, impErr, results);
+                if (failure)
+                    return doneCreate(`原生导入失败，请先核对目标资源再决定是否恢复: ${failure.message}`);
                 if (postCreateModifier) {
                     try {
                         postCreateModifier(doneCreate);

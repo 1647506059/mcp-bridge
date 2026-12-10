@@ -1,17 +1,33 @@
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
-const { loadSource } = require('./sourceHarness');
+const { loadSource, fakeClock } = require('./sourceHarness');
 const crypto = require('node:crypto');
+
+const commandQueue = { CommandQueue: { trackEditorOperation: () => () => {}, blockPending() {} } };
+
+function watchedAssetDb(refresh) {
+  let state = 'watch-on';
+  return {
+    urlToFspath: () => '/memory.txt',
+    getWatchState: () => state,
+    watchOFF() { state = 'watch-off'; },
+    watchON() { state = 'watch-on'; },
+    refresh(path, reply) {
+      assert.equal(state, 'watch-off');
+      refresh(path, reply);
+    },
+  };
+}
 
 function editFixture(source = 'abcdef') {
   const writes = [], refreshes = [], replies = [];
   const { ToolDispatcher } = loadSource('tools/ToolDispatcher.ts', {
-    Editor: { assetdb: { urlToFspath: () => '/memory.txt', refresh: (p, cb) => { refreshes.push(p); cb(null); } } },
+    Editor: { assetdb: watchedAssetDb((p, cb) => { refreshes.push(p); cb(null); }) },
   }, {
     fs: { existsSync: () => true },
     '../utils/AtomicFile': { readBounded: async () => Buffer.from(source), atomicWrite: (p, text) => writes.push(text) },
     '../core/Logger': {}, '../utils/AssetPatcher': {}, '../utils/OfflinePrefabEditor': {},
-    '../core/CommandQueue': {}, '../core/McpWrappers': {}, './EditorSceneTools': {},
+    '../core/CommandQueue': commandQueue, '../core/McpWrappers': {}, './EditorSceneTools': {},
   });
   return { writes, refreshes, replies, async apply(edits, extra = {}) {
     await ToolDispatcher.applyTextEdits({ filePath: 'db://assets/probe.txt', edits, ...extra }, (...r) => replies.push(r));
@@ -52,27 +68,42 @@ test('不能在 emoji 代理对中间切开，也不能以文本工具编辑预�
 });
 
 for (const method of ['applyTextEdits', 'manageScript']) {
-  for (const fail of [false, true]) {
-    test(`${method} 等待刷新并准确返回${fail ? '失败' : '成功'}`, async () => {
+  for (const failure of ['none', 'callback', 'asset']) {
+    test(`${method} 等待刷新并处理 ${failure} 回执`, async () => {
       let refreshReply; const writes = [], replies = [];
+      let refreshCount = 0;
+      const assetdb = watchedAssetDb((url, cb) => { refreshCount++; refreshReply = cb; });
       const mocks = {
         fs: { existsSync: () => true },
-        '../utils/AtomicFile': { readBounded: async () => Buffer.from('abc'), atomicWrite: (...args) => writes.push(args) },
+        '../utils/AtomicFile': { readBounded: async () => Buffer.from('abc'), atomicWrite: (...args) => {
+          assert.equal(assetdb.getWatchState(), 'watch-off');
+          writes.push(args);
+        } },
         '../core/Logger': {}, '../utils/AssetPatcher': {}, '../utils/OfflinePrefabEditor': {},
-        '../core/CommandQueue': {}, '../core/McpWrappers': {}, './EditorSceneTools': {},
+        '../core/CommandQueue': commandQueue, '../core/McpWrappers': {}, './EditorSceneTools': {},
       };
       const { ToolDispatcher } = loadSource('tools/ToolDispatcher.ts', {
-        Editor: { assetdb: { urlToFspath: () => '/memory.txt', refresh: (url, cb) => { refreshReply = cb; } } },
+        Editor: { assetdb },
       }, mocks);
       const args = method === 'applyTextEdits'
         ? { filePath: 'db://assets/probe.txt', edits: [{ type: 'insert', position: 3, text: 'd' }] }
         : { action: 'write', path: 'db://assets/probe.js', content: 'abcd' };
       await ToolDispatcher[method](args, (...args) => replies.push(args));
-      assert.equal(writes[0][1], 'abcd'); assert.equal(replies.length, 0);
-      refreshReply(fail ? new Error('refresh unavailable') : null);
+      assert.equal(writes.length, 1); assert.equal(writes[0][1], 'abcd');
+      assert.equal(refreshCount, 1); assert.equal(replies.length, 0);
+      refreshReply(failure === 'callback' ? new Error('refresh unavailable') : null,
+        failure === 'asset' ? [{ url: args.filePath || args.path, error: 'EPERM: operation not permitted' }] : []);
+      refreshReply(null, []);
       assert.equal(replies.length, 1);
-      if (fail) assert.match(String(replies[0][0]), /refresh unavailable/);
-      else assert.equal(replies[0][0], null);
+      assert.equal(assetdb.getWatchState(), 'watch-on');
+      if (failure === 'none') {
+        assert.equal(replies[0][0], null);
+      } else {
+        assert.match(String(replies[0][0]), /文件已落盘.*(refresh unavailable|EPERM)/);
+        assert.equal(replies[0][1].written, true);
+        assert.equal(replies[0][1].imported, false);
+        assert.equal(replies[0][1].retrySafe, false);
+      }
     });
   }
 }
@@ -82,12 +113,12 @@ test('长 Unicode 文本按字符偏移执行多处编辑，完整写入后等�
   const expected = '前缀：' + source.slice(0, -3) + '结束';
   let written, refreshReply, replyCount = 0;
   const { ToolDispatcher } = loadSource('tools/ToolDispatcher.ts', {
-    Editor: { assetdb: { urlToFspath: () => '/memory.txt', refresh: (url, cb) => { refreshReply = cb; } } },
+    Editor: { assetdb: watchedAssetDb((url, cb) => { refreshReply = cb; }) },
   }, {
     fs: { existsSync: () => true },
     '../utils/AtomicFile': { readBounded: async () => Buffer.from(source), atomicWrite: (p, text) => { written = text; } },
     '../core/Logger': {}, '../utils/AssetPatcher': {}, '../utils/OfflinePrefabEditor': {},
-    '../core/CommandQueue': {}, '../core/McpWrappers': {}, './EditorSceneTools': {},
+    '../core/CommandQueue': commandQueue, '../core/McpWrappers': {}, './EditorSceneTools': {},
   });
   await ToolDispatcher.applyTextEdits({ filePath: 'db://assets/probe.txt', edits: [
     { type: 'insert', position: 0, text: '前缀：' },
@@ -95,4 +126,29 @@ test('长 Unicode 文本按字符偏移执行多处编辑，完整写入后等�
   ] }, err => { assert.equal(err, null); replyCount++; });
   assert.equal(written, expected); assert.equal(replyCount, 0);
   refreshReply(null); assert.equal(replyCount, 1);
+});
+
+test('暂停监听超时且迟到恢复时，脚本写入与刷新均不执行', () => {
+  const clock = fakeClock(), replies = [];
+  let state = 'watch-on', writes = 0, refreshes = 0;
+  const { EditorWriteTools } = loadSource('tools/EditorWriteTools.ts', {
+    ...clock,
+    Editor: { assetdb: {
+      getWatchState: () => state,
+      watchOFF() { state = 'watch-stopping'; },
+      watchON() { state = 'watch-on'; },
+      refresh() { refreshes++; },
+    } },
+  }, { '../core/CommandQueue': commandQueue, '../utils/AssetPatcher': {} });
+  EditorWriteTools.writeAndRefreshAsset('db://assets/probe.ts', () => writes++, 'ok', (...args) => replies.push(args));
+  clock.tick(30000);
+  assert.equal(replies.length, 1);
+  assert.equal(replies[0][1].written, false);
+  assert.equal(replies[0][1].imported, null);
+  state = 'watch-off';
+  clock.tick(500);
+  assert.equal(state, 'watch-on');
+  assert.equal(writes, 0);
+  assert.equal(refreshes, 0);
+  assert.equal(replies.length, 1);
 });

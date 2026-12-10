@@ -30,6 +30,8 @@ class CallActivity {
             ...((result === null || result === void 0 ? void 0 : result.kind) === "mcp-bridge.script.v1" ? { data: result.data, execution: result.execution, truncated: !!result.truncated, pending: !!result.pending } : {}),
             ...(error && (result === null || result === void 0 ? void 0 : result.recovery) && result.executed === false ? { errorCode: result.code, executed: false,
                 retrySafe: false, editState: result.editState, recovery: result.recovery } : {}),
+            ...(error && (result === null || result === void 0 ? void 0 : result.imported) !== undefined && typeof result.written === "boolean" ? { written: result.written,
+                imported: result.imported, retrySafe: result.retrySafe, target: result.target } : {}),
             ...((result === null || result === void 0 ? void 0 : result.executedCount) !== undefined ? { executedCount: result.executedCount, nextOperationIndex: result.nextOperationIndex } : {}) };
         CallActivity.recent.unshift({ callId: this.callId, tool: this.tool, ok: !error, at: new Date().toISOString(), timings,
             arguments: this.argumentsPreview, result: (0, LogPreview_1.formatLogPreview)(result), error: error ? (0, LogPreview_1.formatLogPreview)(String(error.message || error)) : null,

@@ -62,6 +62,13 @@ test('资源创建拒绝非法路径且无目录死循环，超时保留锁与�
   assert.equal(pending, 1); clock.tick(30000); assert.equal(replies.length, 1); assert.ok(blocked); assert.equal(pending, 1); assert.equal(removed, 0);
   importReply(null, []); importReply(null, []);
   assert.equal(pending, 0); assert.equal(removed, 1); assert.equal(replies.length, 1);
+  let modified = false;
+  A.safeCreateAsset('db://assets/probe.ts', 'export {};', (...r) => replies.push(r), () => { modified = true; });
+  assert.equal(imports, 2);
+  importReply(null, [{ url: 'db://assets/probe.ts', error: 'EPERM: operation not permitted' }]);
+  assert.match(String(replies[1][0]), /probe\.ts: EPERM/);
+  assert.equal(modified, false);
+  assert.equal(pending, 0);
 });
 
 test('构建任务区分 building 与终态，失败可查询，重复完成和并发提交被保护', () => {

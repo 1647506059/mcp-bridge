@@ -33,7 +33,7 @@ var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: tru
 var define_MCP_BRIDGE_BUILD_default;
 var init_define_MCP_BRIDGE_BUILD = __esm({
   "<define:__MCP_BRIDGE_BUILD__>"() {
-    define_MCP_BRIDGE_BUILD_default = { version: "1.7.5", buildId: "0581bcc559d224395d6219281cbad5cac12c8a2cc457c06bee6a235c20bda18c", builtAt: "2026-12-08T08:06:44.980Z" };
+    define_MCP_BRIDGE_BUILD_default = { version: "1.7.6", buildId: "58aaf7cacefa9834c3f87240b6bfbb2b152d30c0b7715409084b8cd497922cd2", builtAt: "2026-12-10T09:26:38.725Z" };
   }
 });
 
@@ -603,6 +603,10 @@ async function executeProjectFile(name, args, project) {
     return { path: args.path, entries: entries.slice(0, 500).map((item) => ({ name: item.name, directory: item.isDirectory(), symlink: item.isSymbolicLink() })), total: entries.length, truncated: entries.length > 500 };
   }
   const writing = !projectFileReadOnly(name);
+  const relative7 = path2.relative(path2.resolve(project), file);
+  if (writing && /^(?:library[\\/]imports|temp[\\/]quick-scripts)(?:[\\/]|$)/i.test(relative7)) {
+    throw new Error("Creator \u751F\u6210\u7684\u811A\u672C\u7F13\u5B58\u53EA\u5141\u8BB8\u8BFB\u53D6\uFF0C\u8BF7\u4FEE\u6539\u6E90\u6587\u4EF6\u5E76\u901A\u8FC7 AssetDB \u5BFC\u5165");
+  }
   if (writing && /\.(?:fire|prefab|meta)$/i.test(file)) throw new Error("\u573A\u666F\u3001\u9884\u5236\u4F53\u548C meta \u8BF7\u4F7F\u7528\u4E13\u7528\u8D44\u6E90\u5DE5\u5177");
   if (writing && file === path2.resolve(project)) throw new Error("\u4E0D\u80FD\u5199\u5165\u5DE5\u7A0B\u6839\u76EE\u5F55");
   if (name === "write_file") {
@@ -2605,7 +2609,7 @@ var getToolsList = () => {
     },
     {
       name: "manage_script",
-      description: `${globalPrecautions} \u7BA1\u7406\u811A\u672C\u6587\u4EF6\u3002\u6CE8\u610F\uFF1A\u521B\u5EFA\u6216\u4FEE\u6539\u811A\u672C\u9700\u65F6\u95F4\u7F16\u8BD1\u3002\u521B\u5EFA\u540E\u5FC5\u987B\u8C03\u7528 refresh_editor (\u52A1\u5FC5\u6307\u5B9A path) \u751F\u6210 meta \u6587\u4EF6\uFF0C\u5426\u5219\u65E0\u6CD5\u4F5C\u4E3A\u7EC4\u4EF6\u6DFB\u52A0\u3002`,
+      description: `${globalPrecautions} \u7BA1\u7406\u811A\u672C\u6587\u4EF6\u3002\u521B\u5EFA\u3001\u5199\u5165\u548C\u4FDD\u5B58\u5DF2\u63D0\u4EA4 AssetDB \u5BFC\u5165\uFF0C\u8BF7\u7B49\u5F85 Creator \u7F16\u8BD1\u5B8C\u6210\u518D\u4F7F\u7528\u811A\u672C\u3002\u53EA\u6709\u786E\u8BA4\u6539\u52A8\u672A\u88AB\u5BFC\u5165\u65F6\u624D\u5355\u72EC\u5237\u65B0\u3002`,
       inputSchema: {
         type: "object",
         properties: {
@@ -2716,7 +2720,7 @@ var getToolsList = () => {
           },
           properties: {
             type: "object",
-            description: "\u64CD\u4F5C\u5C5E\u6027\u3002set_selection \u9700\u63D0\u4F9B properties.ids\uFF08\u8282\u70B9/\u8D44\u6E90 UUID \u6570\u7EC4\uFF0C\u4E5F\u63A5\u53D7 properties.uuid \u5355\u4E2A\u503C\uFF09\uFF1B\u672A\u771F\u6B63\u9009\u4E2D\u4F1A\u76F4\u63A5\u62A5\u9519\u3002refresh_editor \u9700\u63D0\u4F9B properties.path\uFF0C\u4E14\u4EC5\u63A5\u53D7\u5355\u6587\u4EF6\u8DEF\u5F84\uFF08\u5E26\u540E\u7F00\u540D\u5982 'db://assets/scripts/MyScript.ts'\uFF09\u3002\u76EE\u5F55\u8DEF\u5F84\u548C db://assets \u5168\u5C40\u8DEF\u5F84\u5DF2\u88AB\u4EE3\u7801\u5C42\u62D2\u7EDD\uFF0C\u4F20\u5165\u5C06\u76F4\u63A5\u62A5\u9519\u3002\u8FD9\u662F\u56E0\u4E3A\u76EE\u5F55\u7EA7\u5237\u65B0\u4F1A\u963B\u585E\u7F16\u8F91\u5668\u4E3B\u7EBF\u7A0B\u6570\u5206\u949F\u5E76\u89E6\u53D1\u7F16\u8BD1\u7EA7\u8054\u5361\u6B7B\u3002\u4FEE\u6539\u591A\u4E2A\u6587\u4EF6\u540E\u8BF7\u9010\u4E2A\u5237\u65B0\u3002"
+            description: "\u64CD\u4F5C\u5C5E\u6027\u3002set_selection \u9700\u63D0\u4F9B properties.ids\uFF08\u8282\u70B9/\u8D44\u6E90 UUID \u6570\u7EC4\uFF0C\u4E5F\u63A5\u53D7 properties.uuid \u5355\u4E2A\u503C\uFF09\uFF1B\u672A\u771F\u6B63\u9009\u4E2D\u4F1A\u76F4\u63A5\u62A5\u9519\u3002refresh_editor \u4EC5\u5728\u9700\u8981\u91CD\u65B0\u5BFC\u5165\u65F6\u8C03\u7528\uFF0Cproperties.path \u4EC5\u63A5\u53D7\u5E26\u540E\u7F00\u7684\u5355\u6587\u4EF6\u8DEF\u5F84\u3002manage_script \u548C apply_text_edits \u5DF2\u63D0\u4EA4\u7684\u5BFC\u5165\u65E0\u9700\u8FFD\u52A0\u5237\u65B0\u3002"
           }
         },
         required: ["action"]
@@ -3700,6 +3704,16 @@ var os = __toESM(require("os"));
 var pathMod = __toESM(require("path"));
 var crypto3 = __toESM(require("crypto"));
 init_Logger();
+
+// src/utils/AssetImportResult.ts
+init_define_MCP_BRIDGE_BUILD();
+function assetImportError(url, error, results) {
+  if (error) return error instanceof Error ? error : new Error(String(error.message || error));
+  const failed = Array.isArray(results) && results.find((result) => result == null ? void 0 : result.error);
+  if (failed) return new Error(`${failed.url || url}: ${failed.error.message || failed.error}`);
+}
+
+// src/utils/AssetPatcher.ts
 var AssetPatcher = class _AssetPatcher {
   /** 内存修复与文件入口共用；已有 fileId 不重新生成。 */
   static fixPrefabRootFileIdData(data) {
@@ -3831,7 +3845,8 @@ var AssetPatcher = class _AssetPatcher {
       Editor.assetdb.import([topImportTarget], currentUrl, (impErr, results) => {
         if (imported || finished) return;
         imported = true;
-        if (impErr) return doneCreate(`\u539F\u751F\u5BFC\u5165\u64CD\u4F5C\u5931\u8D25: ${impErr.message || impErr}`);
+        const failure = assetImportError(path15, impErr, results);
+        if (failure) return doneCreate(`\u539F\u751F\u5BFC\u5165\u5931\u8D25\uFF0C\u8BF7\u5148\u6838\u5BF9\u76EE\u6807\u8D44\u6E90\u518D\u51B3\u5B9A\u662F\u5426\u6062\u590D: ${failure.message}`);
         if (postCreateModifier) {
           try {
             postCreateModifier(doneCreate);
@@ -5208,9 +5223,8 @@ async function atlasTexture(db, url, file) {
 }
 function nativeRefresh(db, url) {
   return new Promise((resolve7, reject) => db.refresh(url, (error, results) => {
-    if (error) return reject(error);
-    const failed = Array.isArray(results) && results.find((result) => result == null ? void 0 : result.error);
-    if (failed) return reject(new Error(`${failed.url || url}: ${failed.error}`));
+    const failure = assetImportError(url, error, results);
+    if (failure) return reject(failure);
     resolve7();
   }));
 }
@@ -5581,6 +5595,24 @@ var EditorWriteTools = class _EditorWriteTools {
         (error) => done(error)
       );
     }, callback);
+  }
+  static writeAndRefreshAsset(url, write, message, callback) {
+    let written = false;
+    let imported = null;
+    _EditorWriteTools.withAssetWatchPaused("\u5199\u5165\u5E76\u5BFC\u5165\u8D44\u6E90", (done) => {
+      write();
+      written = true;
+      Editor.assetdb.refresh(url, (error, results) => {
+        if (imported !== null) return;
+        const failure = assetImportError(url, error, results);
+        imported = !failure;
+        done(failure || null, message);
+      });
+    }, (error, result) => {
+      if (!error) return callback(null, result);
+      const details = written ? `\u6587\u4EF6\u5DF2\u843D\u76D8\uFF0C\u8BF7\u6838\u5BF9\u5BFC\u5165\u548C\u76D1\u542C\u72B6\u6001\u540E\u518D\u5904\u7406\uFF0C\u7981\u6B62\u91CD\u653E\u5199\u5165: ${error.message || error}` : error;
+      callback(details, { target: url, written, imported, retrySafe: false });
+    });
   }
   static refreshAfterWrite(url, callback) {
     const complete = CommandQueue.trackEditorOperation();
@@ -6386,15 +6418,12 @@ export default class NewScript extends cc.Component {
         if (!writeFsPath) {
           return callback(`\u8DEF\u5F84\u65E0\u6548: ${scriptPath}`);
         }
-        try {
-          atomicWrite(writeFsPath, content);
-          Editor.assetdb.refresh(scriptPath, (err) => {
-            if (err) return callback(`\u811A\u672C\u5DF2\u5199\u5165\uFF0C\u4F46\u5237\u65B0\u5931\u8D25: ${err.message || err}`);
-            callback(null, `\u811A\u672C\u5DF2\u66F4\u65B0: ${scriptPath}`);
-          });
-        } catch (e) {
-          callback(`\u5199\u5165\u811A\u672C\u5931\u8D25: ${e.message}`);
-        }
+        EditorWriteTools.writeAndRefreshAsset(
+          scriptPath,
+          () => atomicWrite(writeFsPath, content),
+          `\u811A\u672C\u5DF2\u66F4\u65B0: ${scriptPath}`,
+          callback
+        );
         break;
       default:
         callback(`\u672A\u77E5\u7684\u811A\u672C\u64CD\u4F5C\u7C7B\u578B: ${action}`);
@@ -7075,11 +7104,12 @@ CCProgram fs %{
         if (actual !== expectedSha.toLowerCase()) throw new Error("\u6587\u4EF6 SHA-256 \u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u8BFB\u53D6\u6587\u4EF6\u540E\u518D\u7F16\u8F91\uFF1B\u672A\u5199\u5165\u4EFB\u4F55\u5185\u5BB9");
       }
       const updatedContent = applyValidatedEdits(typeof original === "string" ? original : original.toString("utf8"), edits);
-      atomicWrite(fspath, updatedContent, original);
-      Editor.assetdb.refresh(filePath, (err) => {
-        if (err) return callback(`\u6587\u672C\u5DF2\u5199\u5165\uFF0C\u4F46\u5237\u65B0\u5931\u8D25: ${err.message || err}`);
-        callback(null, `\u6587\u672C\u7F16\u8F91\u5DF2\u5E94\u7528: ${filePath}`);
-      });
+      EditorWriteTools.writeAndRefreshAsset(
+        filePath,
+        () => atomicWrite(fspath, updatedContent, original),
+        `\u6587\u672C\u7F16\u8F91\u5DF2\u5E94\u7528: ${filePath}`,
+        callback
+      );
     } catch (err) {
       callback(`\u64CD\u4F5C\u5931\u8D25: ${err.message}`);
     }
@@ -7256,6 +7286,12 @@ var _CallActivity = class _CallActivity {
         retrySafe: false,
         editState: result.editState,
         recovery: result.recovery
+      } : {},
+      ...error && (result == null ? void 0 : result.imported) !== void 0 && typeof result.written === "boolean" ? {
+        written: result.written,
+        imported: result.imported,
+        retrySafe: result.retrySafe,
+        target: result.target
       } : {},
       ...(result == null ? void 0 : result.executedCount) !== void 0 ? { executedCount: result.executedCount, nextOperationIndex: result.nextOperationIndex } : {}
     };

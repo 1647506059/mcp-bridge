@@ -23,7 +23,7 @@ node scripts/release-sync.js apply sync-plan.json
 
 此插件适用于 Cocos Creator 2.4.x 版本。由于使用了特定的编辑器 API，可能不兼容较新或较老的版本。
 
-当前版本 **1.7.5**。保留独立工具、分类开放范围和 editor / scene 通用 JavaScript 执行。
+当前版本 **1.7.6**。保留独立工具、分类开放范围和 editor / scene 通用 JavaScript 执行。
 使用方式、工具映射与执行边界见 [工具能力对齐说明](docs/MCP_ALIGNMENT.md)，原有适配见 [移植说明](docs/FUNPLAY_PORT.md)。
 
 ### 工具开放范围与脚本执行

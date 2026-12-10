@@ -37,6 +37,10 @@ export async function executeProjectFile(name, args, project) {
         return { path: args.path, entries: entries.slice(0, 500).map(item => ({ name: item.name, directory: item.isDirectory(), symlink: item.isSymbolicLink() })), total: entries.length, truncated: entries.length > 500 };
     }
     const writing = !projectFileReadOnly(name);
+    const relative = path.relative(path.resolve(project), file);
+    if (writing && /^(?:library[\\/]imports|temp[\\/]quick-scripts)(?:[\\/]|$)/i.test(relative)) {
+        throw new Error("Creator 生成的脚本缓存只允许读取，请修改源文件并通过 AssetDB 导入");
+    }
     if (writing && /\.(?:fire|prefab|meta)$/i.test(file)) throw new Error("场景、预制体和 meta 请使用专用资源工具");
     if (writing && file === path.resolve(project)) throw new Error("不能写入工程根目录");
     if (name === "write_file") {

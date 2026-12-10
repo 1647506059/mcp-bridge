@@ -3,6 +3,7 @@ import * as fs from "fs";
 import * as crypto from "crypto";
 import { isAssetRoot, validateAssetUrl } from "../utils/AssetUrl";
 import { AssetPatcher } from "../utils/AssetPatcher";
+import { assetImportError } from "../utils/AssetImportResult";
 import { refreshAsset } from "./AssetRefresh";
 
 declare const Editor: any;
@@ -257,6 +258,27 @@ export class EditorWriteTools {
                 error => done(error),
             );
         }, callback);
+    }
+
+    static writeAndRefreshAsset(url: string, write: () => void, message: string, callback: Function) {
+        let written = false;
+        let imported: boolean | null = null;
+        EditorWriteTools.withAssetWatchPaused("写入并导入资源", done => {
+            write();
+            written = true;
+            Editor.assetdb.refresh(url, (error, results) => {
+                if (imported !== null) return;
+                const failure = assetImportError(url, error, results);
+                imported = !failure;
+                done(failure || null, message);
+            });
+        }, (error, result) => {
+            if (!error) return callback(null, result);
+            const details = written
+                ? `文件已落盘，请核对导入和监听状态后再处理，禁止重放写入: ${error.message || error}`
+                : error;
+            callback(details, { target: url, written, imported, retrySafe: false });
+        });
     }
 
     static refreshAfterWrite(url: string, callback: Function) {
