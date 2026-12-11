@@ -41,6 +41,7 @@ const AssetUrl_1 = require("../utils/AssetUrl");
 const AssetPatcher_1 = require("../utils/AssetPatcher");
 const AssetImportResult_1 = require("../utils/AssetImportResult");
 const AssetRefresh_1 = require("./AssetRefresh");
+const isProjectScript = (url) => (0, AssetRefresh_1.isTypeScriptSource)(url) || /\.js$/i.test(url);
 /** 保留编辑器原有写入路径，只在完成回执/读回后交还执行权。 */
 class EditorWriteTools {
     /** 单文件与批量入口共用监听屏障，避免后台快照重复提交已经删除的资源。 */
@@ -98,18 +99,37 @@ class EditorWriteTools {
             });
         }, callback);
     }
+    static async waitForScriptCompilation() {
+        var _a;
+        const compiler = (_a = Editor.ProjectCompiler) === null || _a === void 0 ? void 0 : _a.compiler;
+        const incremental = compiler === null || compiler === void 0 ? void 0 : compiler._compileScripts;
+        if (typeof (incremental === null || incremental === void 0 ? void 0 : incremental.flush) !== "function" || !Array.isArray(compiler._scriptsToCompile)) {
+            throw new Error("当前 Creator 无法确认项目脚本编译状态");
+        }
+        // Creator 2.4.15 的 compileScripts 可能提前返回，flush 返回实际增量编译批次。
+        try {
+            let previous;
+            do {
+                const pending = incremental.flush();
+                if ((!pending || pending === previous) && compiler._scriptsToCompile.length) {
+                    throw new Error("未取得待编译脚本的批次回执");
+                }
+                previous = pending;
+                await pending;
+            } while (compiler._scriptsToCompile.length);
+        }
+        catch (error) {
+            throw new Error(`Creator 脚本编译批次失败，${error.message || error}`);
+        }
+    }
     /** watch-off 的完成状态才证明旧快照已提交并清除。 */
-    static withAssetWatchPaused(label, operation, callback) {
+    static withAssetWatchPaused(label, operation, callback, script = false) {
         const db = Editor.assetdb;
         let restoreWatch;
         try {
             if (typeof db.getWatchState !== "function" || typeof db.watchOFF !== "function" || typeof db.watchON !== "function") {
                 throw new Error("当前 AssetDB 不支持监听状态屏障，未执行" + label);
             }
-            const state = db.getWatchState();
-            if (!["watch-on", "watch-off", "watch-starting", "watch-stopping"].includes(state))
-                throw new Error("未知资源监听状态: " + state);
-            restoreWatch = state === "watch-on" || state === "watch-starting";
         }
         catch (error) {
             callback(error);
@@ -117,6 +137,11 @@ class EditorWriteTools {
         }
         const release = CommandQueue_1.CommandQueue.trackEditorOperation();
         let finished = false, reported = false, pollTimer, operationError = null, operationResult, restoring = false;
+        let pausing = false, waitingToSubmit = false, submitted = false;
+        const stopped = () => reported || (script && !!CommandQueue_1.CommandQueue.getBlockedReason());
+        const notSubmitted = () => new Error(script
+            ? "尚未提交资源导入，" + (CommandQueue_1.CommandQueue.getBlockedReason() || "等待 Creator 脚本编译超时")
+            : "监听暂停超时，未执行" + label);
         const finish = error => {
             if (finished)
                 return;
@@ -134,17 +159,27 @@ class EditorWriteTools {
             }
         };
         const deadline = setTimeout(() => {
+            if (!pausing)
+                return finish(notSubmitted());
+            if (waitingToSubmit)
+                return restore(notSubmitted());
             reported = true;
-            CommandQueue_1.CommandQueue.blockPending(label + "或监听恢复尚未确认，请等待完成或重载插件，不能直接重试");
-            callback(label + "超时，数据库/磁盘/监听完成状态未知，禁止直接重放");
+            const pending = script ? "、监听恢复或脚本编译" : "或监听恢复";
+            CommandQueue_1.CommandQueue.blockPending(label + pending + "尚未确认，请等待完成或重载插件，不能直接重试");
+            callback(label + "超时，" + (script ? "导入或编译状态未知" : "数据库/磁盘/监听完成状态未知") + "，禁止直接重放");
         }, 30000);
         const later = poll => { pollTimer = setTimeout(poll, reported ? 500 : 30); };
         const pollRestored = () => {
             if (finished)
                 return;
             try {
-                if (!restoreWatch || db.getWatchState() === "watch-on")
-                    return finish(operationError);
+                if (!restoreWatch || db.getWatchState() === "watch-on") {
+                    if (!script || !submitted)
+                        return finish(operationError);
+                    // AssetDB 已派发本次变更，编译完成前继续持有同一工程的执行锁。
+                    EditorWriteTools.waitForScriptCompilation().then(() => finish(operationError), error => finish(operationError || error));
+                    return;
+                }
             }
             catch (error) {
                 return finish(error);
@@ -166,6 +201,20 @@ class EditorWriteTools {
                 finish(new Error(`${error ? String(error) + "; " : ""}资源监听恢复失败: ${failure.message || failure}`));
             }
         };
+        const submit = () => {
+            waitingToSubmit = false;
+            if (restoring || finished)
+                return;
+            if (stopped())
+                return restore(notSubmitted());
+            submitted = true;
+            try {
+                operation(restore, stopped);
+            }
+            catch (error) {
+                restore(error);
+            }
+        };
         const pollPaused = () => {
             if (finished)
                 return;
@@ -174,22 +223,42 @@ class EditorWriteTools {
                     later(pollPaused);
                     return;
                 }
-                if (reported)
-                    return restore(new Error("监听暂停超时，未执行" + label));
-                operation(restore, () => reported);
+                if (stopped())
+                    return restore(notSubmitted());
+                if (!script)
+                    return submit();
+                // 暂停监听可能提交旧快照，等该批脚本完成再执行本次写入。
+                waitingToSubmit = true;
+                EditorWriteTools.waitForScriptCompilation().then(submit, restore);
             }
             catch (error) {
                 restore(error);
             }
         };
-        try {
-            if (restoreWatch)
-                db.watchOFF();
-            pollPaused();
-        }
-        catch (error) {
-            restore(error);
-        }
+        const pause = () => {
+            if (finished)
+                return;
+            if (stopped())
+                return finish(notSubmitted());
+            try {
+                const state = db.getWatchState();
+                if (!["watch-on", "watch-off", "watch-starting", "watch-stopping"].includes(state)) {
+                    return finish(new Error("未知资源监听状态: " + state));
+                }
+                restoreWatch = state === "watch-on" || state === "watch-starting";
+                pausing = true;
+                if (restoreWatch)
+                    db.watchOFF();
+                pollPaused();
+            }
+            catch (error) {
+                restore(error);
+            }
+        };
+        if (script)
+            EditorWriteTools.waitForScriptCompilation().then(pause, finish);
+        else
+            pause();
     }
     static moveAsset(source, target, callback) {
         const db = Editor.assetdb;
@@ -422,9 +491,11 @@ class EditorWriteTools {
         });
     }
     static refreshAsset(url, callback) {
+        const script = isProjectScript(url);
         EditorWriteTools.withAssetWatchPaused("资源刷新", (done, timedOut) => {
-            (0, AssetRefresh_1.refreshAsset)(Editor.assetdb, url, timedOut).then(() => done(null, `编辑器已刷新: ${url}`), error => done(error));
-        }, callback);
+            const importPath = Editor.importPath;
+            (0, AssetRefresh_1.refreshAsset)(Editor.assetdb, url, timedOut, importPath).then(() => done(null, `编辑器已刷新: ${url}` + (script ? "（Creator 脚本编译批次已结束，运行预览需单独验证）" : "")), error => done(error));
+        }, callback, script);
     }
     static writeAndRefreshAsset(url, write, message, callback) {
         let written = false;
@@ -446,7 +517,7 @@ class EditorWriteTools {
                 ? `文件已落盘，请核对导入和监听状态后再处理，禁止重放写入: ${error.message || error}`
                 : error;
             callback(details, { target: url, written, imported, retrySafe: false });
-        });
+        }, isProjectScript(url));
     }
     static refreshAfterWrite(url, callback) {
         const complete = CommandQueue_1.CommandQueue.trackEditorOperation();

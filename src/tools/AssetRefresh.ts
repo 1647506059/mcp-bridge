@@ -7,6 +7,7 @@ import { assertInsideDirectory } from "../utils/ProjectPath";
 
 const root = "db://assets";
 const parentOf = (url: string) => url.slice(0, url.lastIndexOf("/"));
+export const isTypeScriptSource = (url: string) => /\.ts$/i.test(url) && !/\.d\.ts$/i.test(url);
 
 function assetFile(db: any, url: string): string {
     validateAssetUrl(url);
@@ -21,6 +22,19 @@ function assetFile(db: any, url: string): string {
 function registeredUuid(db: any, url: string): string | undefined {
     const uuid = db.urlToUuid(url);
     return uuid && db.uuidToUrl(uuid) === url ? uuid : undefined;
+}
+
+function checkScriptImport(importPath: string, uuid?: string): void {
+    if (!uuid || !/^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i.test(uuid)) return;
+    const cache = path.join(importPath, uuid.slice(0, 2), `${uuid}.js`);
+    try {
+        fs.closeSync(fs.openSync(cache, "r"));
+    } catch (error) {
+        // 新脚本和等待导入的脚本可能尚无缓存。只有无法访问的缓存需要拦截。
+        if (error.code === "ENOENT") return;
+        throw new Error(`脚本导入缓存无法访问 (${error.code || error.message}): ${cache}。` +
+            "如果持续报错，请保存并正常重开 Creator 后验证预览。");
+    }
 }
 
 function missingParent(db: any, url: string): string | undefined {
@@ -89,11 +103,18 @@ function nativeRefresh(db: any, url: string): Promise<void> {
     }));
 }
 
-export async function refreshAsset(db: any, url: string, timedOut: () => boolean): Promise<void> {
+export async function refreshAsset(db: any, url: string, timedOut: () => boolean, importPath = ""): Promise<void> {
     const file = assetFile(db, url);
-    const refresh = (target: string) => {
+    const checkCache = isTypeScriptSource(url) && path.isAbsolute(importPath);
+    if (checkCache) checkScriptImport(importPath, registeredUuid(db, url));
+    const refresh = async (target: string) => {
         if (timedOut()) throw new Error("资源刷新超时，未提交后续导入: " + target);
-        return nativeRefresh(db, target);
+        try {
+            await nativeRefresh(db, target);
+        } catch (error) {
+            if (checkCache) checkScriptImport(importPath, registeredUuid(db, url));
+            throw error;
+        }
     };
     const texture = await atlasTexture(db, url, file);
 
@@ -120,6 +141,7 @@ export async function refreshAsset(db: any, url: string, timedOut: () => boolean
 
     const uuid = registeredUuid(db, url);
     if (!uuid) throw new Error("资源尚未注册: " + url);
+    if (checkCache) checkScriptImport(importPath, uuid);
     if (texture) {
         const textureUuid = registeredUuid(db, texture);
         const meta = JSON.parse(fs.readFileSync(file + ".meta", "utf8"));

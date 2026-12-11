@@ -3,7 +3,8 @@ const { test } = require('node:test');
 const { loadSource, fakeClock } = require('./sourceHarness');
 const crypto = require('node:crypto');
 
-const commandQueue = { CommandQueue: { trackEditorOperation: () => () => {}, blockPending() {} } };
+const commandQueue = { CommandQueue: { trackEditorOperation: () => () => {}, blockPending() {}, getBlockedReason: () => '' } };
+const ProjectCompiler = { compiler: { _scriptsToCompile: [], _compileScripts: { flush() {} } } };
 
 function watchedAssetDb(refresh) {
   let state = 'watch-on';
@@ -83,17 +84,19 @@ for (const method of ['applyTextEdits', 'manageScript']) {
         '../core/CommandQueue': commandQueue, '../core/McpWrappers': {}, './EditorSceneTools': {},
       };
       const { ToolDispatcher } = loadSource('tools/ToolDispatcher.ts', {
-        Editor: { assetdb },
+        Editor: { assetdb, ProjectCompiler },
       }, mocks);
       const args = method === 'applyTextEdits'
         ? { filePath: 'db://assets/probe.txt', edits: [{ type: 'insert', position: 3, text: 'd' }] }
         : { action: 'write', path: 'db://assets/probe.js', content: 'abcd' };
       await ToolDispatcher[method](args, (...args) => replies.push(args));
+      await new Promise(resolve => setImmediate(resolve));
       assert.equal(writes.length, 1); assert.equal(writes[0][1], 'abcd');
       assert.equal(refreshCount, 1); assert.equal(replies.length, 0);
       refreshReply(failure === 'callback' ? new Error('refresh unavailable') : null,
         failure === 'asset' ? [{ url: args.filePath || args.path, error: 'EPERM: operation not permitted' }] : []);
       refreshReply(null, []);
+      await new Promise(resolve => setImmediate(resolve));
       assert.equal(replies.length, 1);
       assert.equal(assetdb.getWatchState(), 'watch-on');
       if (failure === 'none') {
@@ -128,12 +131,12 @@ test('长 Unicode 文本按字符偏移执行多处编辑，完整写入后等�
   refreshReply(null); assert.equal(replyCount, 1);
 });
 
-test('暂停监听超时且迟到恢复时，脚本写入与刷新均不执行', () => {
+test('暂停监听超时且迟到恢复时，脚本写入与刷新均不执行', async () => {
   const clock = fakeClock(), replies = [];
   let state = 'watch-on', writes = 0, refreshes = 0;
   const { EditorWriteTools } = loadSource('tools/EditorWriteTools.ts', {
     ...clock,
-    Editor: { assetdb: {
+    Editor: { ProjectCompiler, assetdb: {
       getWatchState: () => state,
       watchOFF() { state = 'watch-stopping'; },
       watchON() { state = 'watch-on'; },
@@ -141,6 +144,7 @@ test('暂停监听超时且迟到恢复时，脚本写入与刷新均不执行',
     } },
   }, { '../core/CommandQueue': commandQueue, '../utils/AssetPatcher': {} });
   EditorWriteTools.writeAndRefreshAsset('db://assets/probe.ts', () => writes++, 'ok', (...args) => replies.push(args));
+  await new Promise(resolve => setImmediate(resolve));
   clock.tick(30000);
   assert.equal(replies.length, 1);
   assert.equal(replies[0][1].written, false);

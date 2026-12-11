@@ -1,6 +1,6 @@
 {
 	"name": "mcp-bridge",
-	"version": "1.7.6",
+	"version": "1.7.8",
 	"description": "Cocos Creator MCP 桥接插件",
 	"author": "Firekula",
 	"main": "dist/main.js",
@@ -19,7 +19,9 @@
 		},
 		"MCP 桥接器/打开日志窗口": {
 			"message": "mcp-bridge:menu-action",
-			"params": ["logs"]
+			"params": [
+				"logs"
+			]
 		},
 		"MCP 桥接器/工具链/启动或停止服务": {
 			"message": "mcp-bridge:menu-action",

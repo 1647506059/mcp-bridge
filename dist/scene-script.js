@@ -22,7 +22,7 @@ var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__ge
 ));
 
 // <define:__MCP_BRIDGE_BUILD__>
-var define_MCP_BRIDGE_BUILD_default = { version: "1.7.6", buildId: "58aaf7cacefa9834c3f87240b6bfbb2b152d30c0b7715409084b8cd497922cd2", builtAt: "2026-12-10T09:26:38.725Z" };
+var define_MCP_BRIDGE_BUILD_default = { version: "1.7.8", buildId: "ef0471b3460a886929813e249aa0b20bd3a9d7f5aab2962a410fc474ec386f51", builtAt: "2026-12-11T07:32:06.518Z" };
 
 // src/tools/SceneQuery.ts
 var import_crypto = require("crypto");

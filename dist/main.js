@@ -33,7 +33,7 @@ var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: tru
 var define_MCP_BRIDGE_BUILD_default;
 var init_define_MCP_BRIDGE_BUILD = __esm({
   "<define:__MCP_BRIDGE_BUILD__>"() {
-    define_MCP_BRIDGE_BUILD_default = { version: "1.7.6", buildId: "58aaf7cacefa9834c3f87240b6bfbb2b152d30c0b7715409084b8cd497922cd2", builtAt: "2026-12-10T09:26:38.725Z" };
+    define_MCP_BRIDGE_BUILD_default = { version: "1.7.8", buildId: "ef0471b3460a886929813e249aa0b20bd3a9d7f5aab2962a410fc474ec386f51", builtAt: "2026-12-11T07:32:06.518Z" };
   }
 });
 
@@ -5156,6 +5156,7 @@ function assertInsideDirectory(directory, target) {
 // src/tools/AssetRefresh.ts
 var root = "db://assets";
 var parentOf = (url) => url.slice(0, url.lastIndexOf("/"));
+var isTypeScriptSource = (url) => /\.ts$/i.test(url) && !/\.d\.ts$/i.test(url);
 function assetFile(db, url) {
   validateAssetUrl(url);
   const ext = path10.extname(url).toLowerCase();
@@ -5168,6 +5169,16 @@ function assetFile(db, url) {
 function registeredUuid(db, url) {
   const uuid = db.urlToUuid(url);
   return uuid && db.uuidToUrl(uuid) === url ? uuid : void 0;
+}
+function checkScriptImport(importPath, uuid) {
+  if (!uuid || !/^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i.test(uuid)) return;
+  const cache = path10.join(importPath, uuid.slice(0, 2), `${uuid}.js`);
+  try {
+    fs13.closeSync(fs13.openSync(cache, "r"));
+  } catch (error) {
+    if (error.code === "ENOENT") return;
+    throw new Error(`\u811A\u672C\u5BFC\u5165\u7F13\u5B58\u65E0\u6CD5\u8BBF\u95EE (${error.code || error.message}): ${cache}\u3002\u5982\u679C\u6301\u7EED\u62A5\u9519\uFF0C\u8BF7\u4FDD\u5B58\u5E76\u6B63\u5E38\u91CD\u5F00 Creator \u540E\u9A8C\u8BC1\u9884\u89C8\u3002`);
+  }
 }
 function missingParent(db, url) {
   let missing;
@@ -5228,11 +5239,18 @@ function nativeRefresh(db, url) {
     resolve7();
   }));
 }
-async function refreshAsset(db, url, timedOut) {
+async function refreshAsset(db, url, timedOut, importPath = "") {
   const file = assetFile(db, url);
-  const refresh = (target) => {
+  const checkCache = isTypeScriptSource(url) && path10.isAbsolute(importPath);
+  if (checkCache) checkScriptImport(importPath, registeredUuid(db, url));
+  const refresh = async (target) => {
     if (timedOut()) throw new Error("\u8D44\u6E90\u5237\u65B0\u8D85\u65F6\uFF0C\u672A\u63D0\u4EA4\u540E\u7EED\u5BFC\u5165: " + target);
-    return nativeRefresh(db, target);
+    try {
+      await nativeRefresh(db, target);
+    } catch (error) {
+      if (checkCache) checkScriptImport(importPath, registeredUuid(db, url));
+      throw error;
+    }
   };
   const texture = await atlasTexture(db, url, file);
   const importParents = async (target) => {
@@ -5254,6 +5272,7 @@ async function refreshAsset(db, url, timedOut) {
   }
   const uuid = registeredUuid(db, url);
   if (!uuid) throw new Error("\u8D44\u6E90\u5C1A\u672A\u6CE8\u518C: " + url);
+  if (checkCache) checkScriptImport(importPath, uuid);
   if (texture) {
     const textureUuid = registeredUuid(db, texture);
     const meta = JSON.parse(fs13.readFileSync(file + ".meta", "utf8"));
@@ -5264,6 +5283,7 @@ async function refreshAsset(db, url, timedOut) {
 }
 
 // src/tools/EditorWriteTools.ts
+var isProjectScript = (url) => isTypeScriptSource(url) || /\.js$/i.test(url);
 var EditorWriteTools = class _EditorWriteTools {
   /** 单文件与批量入口共用监听屏障，避免后台快照重复提交已经删除的资源。 */
   static deleteAsset(url, callback) {
@@ -5310,23 +5330,44 @@ var EditorWriteTools = class _EditorWriteTools {
       });
     }, callback);
   }
+  static async waitForScriptCompilation() {
+    var _a;
+    const compiler = (_a = Editor.ProjectCompiler) == null ? void 0 : _a.compiler;
+    const incremental = compiler == null ? void 0 : compiler._compileScripts;
+    if (typeof (incremental == null ? void 0 : incremental.flush) !== "function" || !Array.isArray(compiler._scriptsToCompile)) {
+      throw new Error("\u5F53\u524D Creator \u65E0\u6CD5\u786E\u8BA4\u9879\u76EE\u811A\u672C\u7F16\u8BD1\u72B6\u6001");
+    }
+    try {
+      let previous;
+      do {
+        const pending = incremental.flush();
+        if ((!pending || pending === previous) && compiler._scriptsToCompile.length) {
+          throw new Error("\u672A\u53D6\u5F97\u5F85\u7F16\u8BD1\u811A\u672C\u7684\u6279\u6B21\u56DE\u6267");
+        }
+        previous = pending;
+        await pending;
+      } while (compiler._scriptsToCompile.length);
+    } catch (error) {
+      throw new Error(`Creator \u811A\u672C\u7F16\u8BD1\u6279\u6B21\u5931\u8D25\uFF0C${error.message || error}`);
+    }
+  }
   /** watch-off 的完成状态才证明旧快照已提交并清除。 */
-  static withAssetWatchPaused(label, operation, callback) {
+  static withAssetWatchPaused(label, operation, callback, script = false) {
     const db = Editor.assetdb;
     let restoreWatch;
     try {
       if (typeof db.getWatchState !== "function" || typeof db.watchOFF !== "function" || typeof db.watchON !== "function") {
         throw new Error("\u5F53\u524D AssetDB \u4E0D\u652F\u6301\u76D1\u542C\u72B6\u6001\u5C4F\u969C\uFF0C\u672A\u6267\u884C" + label);
       }
-      const state = db.getWatchState();
-      if (!["watch-on", "watch-off", "watch-starting", "watch-stopping"].includes(state)) throw new Error("\u672A\u77E5\u8D44\u6E90\u76D1\u542C\u72B6\u6001: " + state);
-      restoreWatch = state === "watch-on" || state === "watch-starting";
     } catch (error) {
       callback(error);
       return;
     }
     const release = CommandQueue.trackEditorOperation();
     let finished = false, reported = false, pollTimer, operationError = null, operationResult, restoring = false;
+    let pausing = false, waitingToSubmit = false, submitted = false;
+    const stopped = () => reported || script && !!CommandQueue.getBlockedReason();
+    const notSubmitted = () => new Error(script ? "\u5C1A\u672A\u63D0\u4EA4\u8D44\u6E90\u5BFC\u5165\uFF0C" + (CommandQueue.getBlockedReason() || "\u7B49\u5F85 Creator \u811A\u672C\u7F16\u8BD1\u8D85\u65F6") : "\u76D1\u542C\u6682\u505C\u8D85\u65F6\uFF0C\u672A\u6267\u884C" + label);
     const finish = (error) => {
       if (finished) return;
       finished = true;
@@ -5342,9 +5383,12 @@ var EditorWriteTools = class _EditorWriteTools {
       }
     };
     const deadline = setTimeout(() => {
+      if (!pausing) return finish(notSubmitted());
+      if (waitingToSubmit) return restore(notSubmitted());
       reported = true;
-      CommandQueue.blockPending(label + "\u6216\u76D1\u542C\u6062\u590D\u5C1A\u672A\u786E\u8BA4\uFF0C\u8BF7\u7B49\u5F85\u5B8C\u6210\u6216\u91CD\u8F7D\u63D2\u4EF6\uFF0C\u4E0D\u80FD\u76F4\u63A5\u91CD\u8BD5");
-      callback(label + "\u8D85\u65F6\uFF0C\u6570\u636E\u5E93/\u78C1\u76D8/\u76D1\u542C\u5B8C\u6210\u72B6\u6001\u672A\u77E5\uFF0C\u7981\u6B62\u76F4\u63A5\u91CD\u653E");
+      const pending = script ? "\u3001\u76D1\u542C\u6062\u590D\u6216\u811A\u672C\u7F16\u8BD1" : "\u6216\u76D1\u542C\u6062\u590D";
+      CommandQueue.blockPending(label + pending + "\u5C1A\u672A\u786E\u8BA4\uFF0C\u8BF7\u7B49\u5F85\u5B8C\u6210\u6216\u91CD\u8F7D\u63D2\u4EF6\uFF0C\u4E0D\u80FD\u76F4\u63A5\u91CD\u8BD5");
+      callback(label + "\u8D85\u65F6\uFF0C" + (script ? "\u5BFC\u5165\u6216\u7F16\u8BD1\u72B6\u6001\u672A\u77E5" : "\u6570\u636E\u5E93/\u78C1\u76D8/\u76D1\u542C\u5B8C\u6210\u72B6\u6001\u672A\u77E5") + "\uFF0C\u7981\u6B62\u76F4\u63A5\u91CD\u653E");
     }, 3e4);
     const later = (poll) => {
       pollTimer = setTimeout(poll, reported ? 500 : 30);
@@ -5352,7 +5396,14 @@ var EditorWriteTools = class _EditorWriteTools {
     const pollRestored = () => {
       if (finished) return;
       try {
-        if (!restoreWatch || db.getWatchState() === "watch-on") return finish(operationError);
+        if (!restoreWatch || db.getWatchState() === "watch-on") {
+          if (!script || !submitted) return finish(operationError);
+          _EditorWriteTools.waitForScriptCompilation().then(
+            () => finish(operationError),
+            (error) => finish(operationError || error)
+          );
+          return;
+        }
       } catch (error) {
         return finish(error);
       }
@@ -5370,6 +5421,17 @@ var EditorWriteTools = class _EditorWriteTools {
         finish(new Error(`${error ? String(error) + "; " : ""}\u8D44\u6E90\u76D1\u542C\u6062\u590D\u5931\u8D25: ${failure.message || failure}`));
       }
     };
+    const submit = () => {
+      waitingToSubmit = false;
+      if (restoring || finished) return;
+      if (stopped()) return restore(notSubmitted());
+      submitted = true;
+      try {
+        operation(restore, stopped);
+      } catch (error) {
+        restore(error);
+      }
+    };
     const pollPaused = () => {
       if (finished) return;
       try {
@@ -5377,18 +5439,32 @@ var EditorWriteTools = class _EditorWriteTools {
           later(pollPaused);
           return;
         }
-        if (reported) return restore(new Error("\u76D1\u542C\u6682\u505C\u8D85\u65F6\uFF0C\u672A\u6267\u884C" + label));
-        operation(restore, () => reported);
+        if (stopped()) return restore(notSubmitted());
+        if (!script) return submit();
+        waitingToSubmit = true;
+        _EditorWriteTools.waitForScriptCompilation().then(submit, restore);
       } catch (error) {
         restore(error);
       }
     };
-    try {
-      if (restoreWatch) db.watchOFF();
-      pollPaused();
-    } catch (error) {
-      restore(error);
-    }
+    const pause = () => {
+      if (finished) return;
+      if (stopped()) return finish(notSubmitted());
+      try {
+        const state = db.getWatchState();
+        if (!["watch-on", "watch-off", "watch-starting", "watch-stopping"].includes(state)) {
+          return finish(new Error("\u672A\u77E5\u8D44\u6E90\u76D1\u542C\u72B6\u6001: " + state));
+        }
+        restoreWatch = state === "watch-on" || state === "watch-starting";
+        pausing = true;
+        if (restoreWatch) db.watchOFF();
+        pollPaused();
+      } catch (error) {
+        restore(error);
+      }
+    };
+    if (script) _EditorWriteTools.waitForScriptCompilation().then(pause, finish);
+    else pause();
   }
   static moveAsset(source, target, callback) {
     const db = Editor.assetdb;
@@ -5589,12 +5665,14 @@ var EditorWriteTools = class _EditorWriteTools {
     });
   }
   static refreshAsset(url, callback) {
+    const script = isProjectScript(url);
     _EditorWriteTools.withAssetWatchPaused("\u8D44\u6E90\u5237\u65B0", (done, timedOut) => {
-      refreshAsset(Editor.assetdb, url, timedOut).then(
-        () => done(null, `\u7F16\u8F91\u5668\u5DF2\u5237\u65B0: ${url}`),
+      const importPath = Editor.importPath;
+      refreshAsset(Editor.assetdb, url, timedOut, importPath).then(
+        () => done(null, `\u7F16\u8F91\u5668\u5DF2\u5237\u65B0: ${url}` + (script ? "\uFF08Creator \u811A\u672C\u7F16\u8BD1\u6279\u6B21\u5DF2\u7ED3\u675F\uFF0C\u8FD0\u884C\u9884\u89C8\u9700\u5355\u72EC\u9A8C\u8BC1\uFF09" : "")),
         (error) => done(error)
       );
-    }, callback);
+    }, callback, script);
   }
   static writeAndRefreshAsset(url, write, message, callback) {
     let written = false;
@@ -5612,7 +5690,7 @@ var EditorWriteTools = class _EditorWriteTools {
       if (!error) return callback(null, result);
       const details = written ? `\u6587\u4EF6\u5DF2\u843D\u76D8\uFF0C\u8BF7\u6838\u5BF9\u5BFC\u5165\u548C\u76D1\u542C\u72B6\u6001\u540E\u518D\u5904\u7406\uFF0C\u7981\u6B62\u91CD\u653E\u5199\u5165: ${error.message || error}` : error;
       callback(details, { target: url, written, imported, retrySafe: false });
-    });
+    }, isProjectScript(url));
   }
   static refreshAfterWrite(url, callback) {
     const complete = CommandQueue.trackEditorOperation();

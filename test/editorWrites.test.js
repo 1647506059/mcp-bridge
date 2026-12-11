@@ -91,6 +91,148 @@ test('刷新粒子 plist 保持单文件导入，缺少纹理或有孤立 UUID �
   assert.deepEqual(h.calls, [particle]);
 });
 
+test('TypeScript 刷新发现缓存不可访问时中止并恢复监听，成功回执标注 AssetDB 范围', async t => {
+  const project = fs.mkdtempSync(path.join(os.tmpdir(), 'mcp-script-import-'));
+  t.after(() => fs.rmSync(project, { recursive: true, force: true }));
+  const assets = path.join(project, 'assets');
+  const importPath = path.join(project, 'library', 'imports');
+  const url = 'db://assets/Probe.ts';
+  const uuid = '4b05f439-c080-42a1-a565-7ca216f886fc';
+  const cache = path.join(importPath, uuid.slice(0, 2), `${uuid}.js`);
+  fs.mkdirSync(assets);
+  fs.writeFileSync(path.join(assets, 'Probe.ts'), 'export const probe = true;');
+
+  let watch = 'watch-on', registered = true, imports = 0, cacheError = 'EACCES';
+  let afterImport = () => {};
+  const assetdb = {
+    getWatchState: () => watch,
+    watchOFF: () => { watch = 'watch-off'; },
+    watchON: () => { watch = 'watch-on'; },
+    urlToFspath: value => path.join(assets, value.slice('db://assets'.length)),
+    urlToUuid: () => registered ? uuid : undefined,
+    uuidToUrl: () => url,
+    refresh(target, callback) {
+      assert.equal(target, url);
+      assert.equal(watch, 'watch-off');
+      imports++;
+      registered = true;
+      callback(afterImport());
+    },
+  };
+  const compiler = { _scriptsToCompile: [], _compileScripts: { flush() {} } };
+  const { EditorWriteTools } = loadSource('tools/EditorWriteTools.ts', { Editor: { assetdb, importPath, ProjectCompiler: { compiler } } }, {
+    fs: { ...fs, openSync(file, flags) {
+      assert.equal(file, cache);
+      assert.equal(flags, 'r');
+      if (cacheError) throw Object.assign(new Error(cacheError), { code: cacheError });
+      return fs.openSync(file, flags);
+    } },
+  });
+  const refresh = () => new Promise((resolve, reject) =>
+    EditorWriteTools.refreshAsset(url, (error, value) => error ? reject(error) : resolve(value)));
+
+  await assert.rejects(refresh(), error => error.message.includes('EACCES') && error.message.includes(cache));
+  assert.equal(imports, 0);
+  assert.equal(watch, 'watch-on');
+
+  cacheError = 'ENOENT';
+  afterImport = () => { cacheError = 'EPERM'; };
+  await assert.rejects(refresh(), /脚本导入缓存无法访问 \(EPERM\)/);
+  assert.equal(imports, 1);
+  assert.equal(watch, 'watch-on');
+
+  cacheError = 'ENOENT';
+  afterImport = () => { cacheError = 'EPERM'; return new Error('原生导入失败'); };
+  await assert.rejects(refresh(), /脚本导入缓存无法访问 \(EPERM\)/);
+  assert.equal(imports, 2);
+  assert.equal(watch, 'watch-on');
+
+  registered = false;
+  afterImport = () => { cacheError = 'ENOENT'; };
+  assert.match(await refresh(), /Creator 脚本编译批次已结束，运行预览需单独验证/);
+  assert.equal(imports, 3);
+  assert.equal(watch, 'watch-on');
+});
+
+test('不同客户端的脚本刷新依次等待 Creator 增量编译和监听恢复', async t => {
+  const assets = fs.mkdtempSync(path.join(os.tmpdir(), 'mcp-compiler-queue-'));
+  t.after(() => fs.rmSync(assets, { recursive: true, force: true }));
+  for (const name of ['First.ts', 'Second.ts']) fs.writeFileSync(path.join(assets, name), 'export {};');
+  const operations = [];
+  let watch = 'watch-on', finishCompilation, resolvePrevious;
+  let pending = new Promise(resolve => { resolvePrevious = resolve; });
+  const compiler = { _scriptsToCompile: ['previous'], _compileScripts: { flush: () => pending } };
+  const assetdb = {
+    getWatchState: () => watch,
+    watchOFF: () => { operations.push('pause'); watch = 'watch-off'; },
+    watchON: () => { operations.push('resume'); watch = 'watch-on'; },
+    urlToFspath: url => path.join(assets, url.slice('db://assets'.length)),
+    urlToUuid: url => url,
+    uuidToUrl: uuid => uuid,
+    refresh(url, callback) {
+      const name = path.basename(url);
+      operations.push('import ' + name);
+      assert.equal(watch, 'watch-off');
+      compiler._scriptsToCompile.push(name);
+      pending = new Promise(resolve => { finishCompilation = () => {
+        operations.push('compiled ' + name);
+        compiler._scriptsToCompile.length = 0;
+        resolve();
+      }; });
+      callback(null, []);
+    },
+  };
+  const { CommandQueue } = loadSource('core/CommandQueue.ts');
+  const { EditorWriteTools } = loadSource('tools/EditorWriteTools.ts', {
+    Editor: { assetdb, ProjectCompiler: { compiler } },
+  }, { '../core/CommandQueue': { CommandQueue } });
+  const enqueue = name => CommandQueue.enqueue(done => EditorWriteTools.refreshAsset('db://assets/' + name, error => {
+    assert.equal(error, null);
+    operations.push('reply ' + name);
+    done();
+  }));
+  const first = enqueue('First.ts'), second = enqueue('Second.ts');
+  const tick = () => new Promise(resolve => setImmediate(resolve));
+  await tick();
+  assert.deepEqual(operations, []);
+  compiler._scriptsToCompile.length = 0;
+  resolvePrevious();
+  await tick();
+  assert.deepEqual(operations, ['pause', 'import First.ts', 'resume']);
+  assert.equal(CommandQueue.snapshot().waiting, 1);
+  finishCompilation();
+  await first;
+  await tick();
+  assert.deepEqual(operations, ['pause', 'import First.ts', 'resume', 'compiled First.ts', 'reply First.ts',
+    'pause', 'import Second.ts', 'resume']);
+  finishCompilation();
+  await second;
+  assert.deepEqual(operations.slice(-2), ['compiled Second.ts', 'reply Second.ts']);
+  assert.equal(CommandQueue.snapshot().processing, false);
+});
+
+test('等已有脚本编译超时后，迟到的批次回执不会再启动资源刷新', async () => {
+  const clock = fakeClock();
+  let finishCompilation, pauses = 0, releases = 0;
+  const pending = new Promise(resolve => { finishCompilation = resolve; });
+  const compiler = { _scriptsToCompile: [], _compileScripts: { flush: () => pending } };
+  const { EditorWriteTools } = loadSource('tools/EditorWriteTools.ts', {
+    ...clock,
+    Editor: { ProjectCompiler: { compiler }, assetdb: {
+      getWatchState: () => 'watch-on', watchOFF() { pauses++; }, watchON() {},
+    } },
+  }, { '../core/CommandQueue': { CommandQueue: {
+    trackEditorOperation: () => () => releases++, getBlockedReason: () => '',
+  } } });
+  const finished = new Promise(resolve => EditorWriteTools.refreshAsset('db://assets/Probe.ts', resolve));
+  clock.tick(30000);
+  assert.match(String(await finished), /尚未提交资源导入.*超时/);
+  assert.equal(releases, 1);
+  finishCompilation();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(pauses, 0);
+});
+
 test('独立重命名也等待存在确认与名称读回，保留Undo消息并传播失败', () => {
   let readReply, pending = 0, blocked = ''; const sent = [], replies = [], clock = fakeClock();
   const { EditorWriteTools } = loadSource('tools/EditorWriteTools.ts', {

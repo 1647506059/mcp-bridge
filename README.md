@@ -23,7 +23,7 @@ node scripts/release-sync.js apply sync-plan.json
 
 此插件适用于 Cocos Creator 2.4.x 版本。由于使用了特定的编辑器 API，可能不兼容较新或较老的版本。
 
-当前版本 **1.7.6**。保留独立工具、分类开放范围和 editor / scene 通用 JavaScript 执行。
+当前版本 **1.7.8**。保留独立工具、分类开放范围和 editor / scene 通用 JavaScript 执行。
 使用方式、工具映射与执行边界见 [工具能力对齐说明](docs/MCP_ALIGNMENT.md)，原有适配见 [移植说明](docs/FUNPLAY_PORT.md)。
 
 ### 工具开放范围与脚本执行
@@ -331,6 +331,7 @@ mcp-bridge/
 - **描述**: 管理编辑器（获取/设置选中, 刷新编辑器）
 - **参数**: `action`(get_selection/set_selection/refresh_editor), `target`, `properties`
 - **注意**: `refresh_editor` 仅接受单文件路径（带后缀名），目录路径和 `db://assets` 全局路径已被代码层硬性拒绝
+- 脚本刷新和写入会等待 Creator 的增量编译批次结束，再放行同一工程队列中的下一个请求。TypeScript 缓存无法访问时返回具体路径，持续报错时可保存并正常重开 Creator。运行预览需单独验证。
 
 ### 14. find_gameobjects
 

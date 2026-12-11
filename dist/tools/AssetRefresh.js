@@ -33,6 +33,7 @@ var __importStar = (this && this.__importStar) || (function () {
     };
 })();
 Object.defineProperty(exports, "__esModule", { value: true });
+exports.isTypeScriptSource = void 0;
 exports.refreshAsset = refreshAsset;
 const fs = __importStar(require("fs"));
 const path = __importStar(require("path"));
@@ -42,6 +43,8 @@ const AssetUrl_1 = require("../utils/AssetUrl");
 const ProjectPath_1 = require("../utils/ProjectPath");
 const root = "db://assets";
 const parentOf = (url) => url.slice(0, url.lastIndexOf("/"));
+const isTypeScriptSource = (url) => /\.ts$/i.test(url) && !/\.d\.ts$/i.test(url);
+exports.isTypeScriptSource = isTypeScriptSource;
 function assetFile(db, url) {
     (0, AssetUrl_1.validateAssetUrl)(url);
     const ext = path.extname(url).toLowerCase();
@@ -57,6 +60,21 @@ function assetFile(db, url) {
 function registeredUuid(db, url) {
     const uuid = db.urlToUuid(url);
     return uuid && db.uuidToUrl(uuid) === url ? uuid : undefined;
+}
+function checkScriptImport(importPath, uuid) {
+    if (!uuid || !/^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i.test(uuid))
+        return;
+    const cache = path.join(importPath, uuid.slice(0, 2), `${uuid}.js`);
+    try {
+        fs.closeSync(fs.openSync(cache, "r"));
+    }
+    catch (error) {
+        // 新脚本和等待导入的脚本可能尚无缓存。只有无法访问的缓存需要拦截。
+        if (error.code === "ENOENT")
+            return;
+        throw new Error(`脚本导入缓存无法访问 (${error.code || error.message}): ${cache}。` +
+            "如果持续报错，请保存并正常重开 Creator 后验证预览。");
+    }
 }
 function missingParent(db, url) {
     let missing;
@@ -134,12 +152,22 @@ function nativeRefresh(db, url) {
         resolve();
     }));
 }
-async function refreshAsset(db, url, timedOut) {
+async function refreshAsset(db, url, timedOut, importPath = "") {
     const file = assetFile(db, url);
-    const refresh = (target) => {
+    const checkCache = (0, exports.isTypeScriptSource)(url) && path.isAbsolute(importPath);
+    if (checkCache)
+        checkScriptImport(importPath, registeredUuid(db, url));
+    const refresh = async (target) => {
         if (timedOut())
             throw new Error("资源刷新超时，未提交后续导入: " + target);
-        return nativeRefresh(db, target);
+        try {
+            await nativeRefresh(db, target);
+        }
+        catch (error) {
+            if (checkCache)
+                checkScriptImport(importPath, registeredUuid(db, url));
+            throw error;
+        }
     };
     const texture = await atlasTexture(db, url, file);
     // 2.4 单文件 refresh 不会注册父目录。只在全新的子树启用原生目录导入，
@@ -169,6 +197,8 @@ async function refreshAsset(db, url, timedOut) {
     const uuid = registeredUuid(db, url);
     if (!uuid)
         throw new Error("资源尚未注册: " + url);
+    if (checkCache)
+        checkScriptImport(importPath, uuid);
     if (texture) {
         const textureUuid = registeredUuid(db, texture);
         const meta = JSON.parse(fs.readFileSync(file + ".meta", "utf8"));
